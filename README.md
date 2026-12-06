@@ -57,7 +57,8 @@ Every release (none yet) ships, next to its archives:
 - an SLSA build-provenance attestation for each archive, stored by GitHub.
 
 Download the archive you want with `SHA256SUMS` and
-`SHA256SUMS.sigstore.json`, then check, in order, that the checksums were
+`SHA256SUMS.sigstore.json`, then, with [cosign](https://github.com/sigstore/cosign)
+v3 or later, check, in order, that the checksums were
 signed by the release workflow of this repository for that tag, and that
 your archive matches them (replace `vX.Y.Z` with the release tag):
 

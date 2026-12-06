@@ -37,6 +37,16 @@ shipped binaries are always built with `CGO_ENABLED=0`.
 
 ## Release model
 
-Releases follow the dot family's lockstep version and are cut by the
-maintainer with goreleaser (`.goreleaser.yaml`). None has been made yet.
-To check packaging locally: `goreleaser release --snapshot --clean`.
+Releases follow the dot family's lockstep version. The maintainer pushes a
+signed `vX.Y.Z` tag; `.github/workflows/release.yml` then runs goreleaser
+(`.goreleaser.yaml`), which builds the archives, a CycloneDX SBOM per
+archive (syft) and `SHA256SUMS`, signs `SHA256SUMS` with a keyless Sigstore
+bundle and creates the release as a draft. The workflow verifies the
+signature and checksums the way a user would (README, "Verify a release"),
+attests SLSA build provenance for each archive, and only then publishes the
+release. None has been made yet.
+
+A pull request that changes `.goreleaser.yaml` or `release.yml` runs the
+same build, signing and verification as a snapshot, and publishes nothing.
+To check packaging locally (needs syft; signing only works in CI):
+`goreleaser release --snapshot --clean --skip=sign`.

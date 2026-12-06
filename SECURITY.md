@@ -18,6 +18,11 @@ release, or sooner for a serious issue.
 dot-top is pre-release. Only the `main` branch is supported until the
 first release; after that, the latest family release.
 
+## Verifying releases
+
+Releases are signed with keyless Sigstore and carry SBOMs and SLSA build
+provenance. How to check them: [Verify a release](README.md#verify-a-release).
+
 ## Security posture
 
 - Pure Go, `CGO_ENABLED=0`.

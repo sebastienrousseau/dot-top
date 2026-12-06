@@ -71,3 +71,7 @@ can do anything dot-top can), and kernel compromise.
 - CodeQL (Go and workflows), gosec and the race detector on every pull
   request; native fuzz targets for every parser added.
 - Branch protection: signed commits, required checks, no force pushes.
+- Releases (`release.yml`): `SHA256SUMS` signed with keyless Sigstore, a
+  CycloneDX SBOM per archive and SLSA build provenance; the workflow verifies
+  the signature and checksums before it publishes (README, "Verify a
+  release").

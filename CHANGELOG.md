@@ -10,6 +10,12 @@ the dot family version.
 
 ### Added
 
+- Signed releases: `.github/workflows/release.yml` builds a signed tag with
+  goreleaser, writes a CycloneDX SBOM per archive, signs `SHA256SUMS` with a
+  keyless Sigstore bundle, attests SLSA build provenance, and verifies the
+  signature and checksums before publishing. The README's "Verify a release"
+  says how to check them. Pull requests that change the release
+  configuration run it as a snapshot.
 - `make install` and `make uninstall` (honouring `PREFIX` and `DESTDIR`),
   `make build DEBUG=1` to keep symbols, and `make repro`, which CI runs to
   require bit-for-bit identical builds.

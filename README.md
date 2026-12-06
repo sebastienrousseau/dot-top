@@ -23,7 +23,7 @@
 
 ## Contents
 
-- [Install](#install) · [Requirements](#requirements) · [Quick Start](#quick-start)
+- [Install](#install) · [Verify a release](#verify-a-release) · [Requirements](#requirements) · [Quick Start](#quick-start)
 - [The dot family](#the-dot-family) · [Capabilities at a glance](#capabilities-at-a-glance)
 - [When not to use dot-top](#when-not-to-use-dot-top) · [Development](#development)
 - [Security](#security) · [Documentation](#documentation)
@@ -43,6 +43,39 @@ make uninstall    # removes it again
 
 `make build DEBUG=1` keeps debugging symbols; `make repro` builds twice and
 checks the binaries are identical.
+
+---
+
+## Verify a release
+
+Every release (none yet) ships, next to its archives:
+
+- `SHA256SUMS`, the SHA-256 of every archive and SBOM;
+- `SHA256SUMS.sigstore.json`, a keyless [Sigstore](https://www.sigstore.dev/)
+  signature of `SHA256SUMS`, made by this repository's release workflow;
+- `<archive>.cyclonedx.json`, a CycloneDX SBOM for each archive;
+- an SLSA build-provenance attestation for each archive, stored by GitHub.
+
+Download the archive you want with `SHA256SUMS` and
+`SHA256SUMS.sigstore.json`, then check, in order, that the checksums were
+signed by the release workflow of this repository for that tag, and that
+your archive matches them (replace `vX.Y.Z` with the release tag):
+
+```bash
+cosign verify-blob SHA256SUMS \
+  --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity "https://github.com/sebastienrousseau/dot-top/.github/workflows/release.yml@refs/tags/vX.Y.Z" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+sha256sum --check --ignore-missing SHA256SUMS   # macOS: shasum -a 256 --check --ignore-missing
+```
+
+The certificate identity is who signed: only `release.yml` running on that
+tag in `sebastienrousseau/dot-top` can produce it, so a signature made
+anywhere else fails. To check where and how an archive was built:
+
+```bash
+gh attestation verify dot-top_X.Y.Z_linux_amd64.tar.gz --repo sebastienrousseau/dot-top
+```
 
 ---
 

@@ -17,7 +17,7 @@ release that completes it, at the family version.
 - Layout engine, themes (including btop theme import and the dot palette).
 - Budgets as release gates: at most 1% of one core and 20 MiB at a 1 s
   interval with 600 processes.
-- First signed release, installable with `mise use github:sebastienrousseau/dot-top`.
+- First signed release, installable with `mise use github:sebastienrousseau/dot-top` (done: `v0.2.565`).
 
 ## T2: processes, agents and control
 

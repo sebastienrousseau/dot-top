@@ -8,16 +8,19 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/sebastienrousseau/dot-top/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/sebastienrousseau/dot-top/ci.yml?style=for-the-badge&logo=githubactions&logoColor=white" alt="CI" height="28" /></a>
+  <a href="https://github.com/sebastienrousseau/dot-top/releases/latest"><img src="https://img.shields.io/github/v/release/sebastienrousseau/dot-top?style=for-the-badge" alt="Release" height="28" /></a>
   <a href="LICENSE-APACHE"><img src="https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue.svg?style=for-the-badge" alt="License: Apache-2.0 OR MIT" height="28" /></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/go-1.26-93450a.svg?style=for-the-badge&logo=go" alt="Go 1.26" height="28" /></a>
   <a href="https://www.bestpractices.dev/projects/15837"><img src="https://www.bestpractices.dev/projects/15837/badge" alt="OpenSSF Best Practices" height="28" /></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/sebastienrousseau/dot-top"><img src="https://api.scorecard.dev/projects/github.com/sebastienrousseau/dot-top/badge" alt="OpenSSF Scorecard" height="28" /></a>
 </p>
 
-> **Pre-release: not usable yet (foundation only).** This repository holds
-> the measurement scheduler, sample store, graph renderer and CLI skeleton.
+> **Foundation stage: collectors and UI not built yet.** This repository
+> holds the measurement scheduler, sample store, graph renderer and CLI
+> skeleton, and ships signed releases in lockstep with the dot family.
 > There are no collectors and no interactive UI yet; `dot-top --once --json`
-> prints an empty, honest snapshot. Nothing has been released or tagged.
+> prints an empty, honest snapshot.
 
 ---
 
@@ -33,7 +36,17 @@
 
 ## Install
 
-No release exists yet. Build from source:
+With [mise](https://mise.jdx.dev/):
+
+```bash
+mise use -g github:sebastienrousseau/dot-top@0.2.566
+```
+
+Pre-built archives for Linux, macOS and Windows (`amd64` and `arm64`) are
+published on [GitHub Releases](https://github.com/sebastienrousseau/dot-top/releases);
+verify them before installing ([Verify a release](#verify-a-release)).
+
+Or build from source:
 
 ```bash
 make build        # CGO_ENABLED=0; writes bin/dot-top
@@ -48,7 +61,7 @@ checks the binaries are identical.
 
 ## Verify a release
 
-Every release (none yet) ships, next to its archives:
+Every release ships, next to its archives:
 
 - `SHA256SUMS`, the SHA-256 of every archive and SBOM;
 - `SHA256SUMS.sigstore.json`, a keyless [Sigstore](https://www.sigstore.dev/)
@@ -60,12 +73,12 @@ Download the archive you want with `SHA256SUMS` and
 `SHA256SUMS.sigstore.json`, then, with [cosign](https://github.com/sigstore/cosign)
 v3 or later, check, in order, that the checksums were
 signed by the release workflow of this repository for that tag, and that
-your archive matches them (replace `vX.Y.Z` with the release tag):
+your archive matches them (shown below for `v0.2.566`):
 
 ```bash
 cosign verify-blob SHA256SUMS \
   --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity "https://github.com/sebastienrousseau/dot-top/.github/workflows/release.yml@refs/tags/vX.Y.Z" \
+  --certificate-identity "https://github.com/sebastienrousseau/dot-top/.github/workflows/release.yml@refs/tags/v0.2.566" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 sha256sum --check --ignore-missing SHA256SUMS   # macOS: shasum -a 256 --check --ignore-missing
 ```
@@ -75,7 +88,7 @@ tag in `sebastienrousseau/dot-top` can produce it, so a signature made
 anywhere else fails. To check where and how an archive was built:
 
 ```bash
-gh attestation verify dot-top_X.Y.Z_linux_amd64.tar.gz --repo sebastienrousseau/dot-top
+gh attestation verify dot-top_0.2.566_linux_amd64.tar.gz --repo sebastienrousseau/dot-top
 ```
 
 ---
@@ -90,11 +103,12 @@ Windows on amd64 and arm64. The binary is pure Go (`CGO_ENABLED=0`).
 ## Quick Start
 
 ```bash
-bin/dot-top --once --json
-# {"schema":"top/snapshot.v1","version":"dev","collectors":[]}
+dot-top --once --json
+# {"schema":"top/snapshot.v1","version":"0.2.566","collectors":[]}
 ```
 
-The collectors list is empty because no collector exists yet. dot-top never
+(A local `make build` without `VERSION=...` reports `"version":"dev"`.) The
+collectors list is empty because no collector exists yet. dot-top never
 fills in a number it did not measure; unsupported metrics will appear as
 `n/a` with a reason.
 
@@ -163,11 +177,9 @@ no telemetry. It is pure Go with cgo disabled.
 
 ## Stability guarantees
 
-None yet. Before the first release, flags, output and the
-`top/snapshot.v1` document may change without notice. After it, the CLI
-follows the family contract: a removed or renamed command works with a
-warning for one family release, and a change to a `--json` document's
-shape bumps its schema version.
+The CLI follows the dot family contract: a removed or renamed command works
+with a warning for one family release, and a change to a `--json` document's
+shape bumps its schema version (currently `top/snapshot.v1`).
 
 ---
 

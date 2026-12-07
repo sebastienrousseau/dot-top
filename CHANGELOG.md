@@ -6,6 +6,19 @@ All notable changes are recorded here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). dot-top ships at
 the dot family version.
 
+## [0.2.566] - 2026-12-07
+
+Shipped in lockstep with `dotfiles` `v0.2.566` (ADR-021).
+
+### Changed
+
+- Updated `README.md` and `ROADMAP.md` after the initial `v0.2.565` release:
+  added `mise` and GitHub Releases install instructions, concrete `v0.2.566`
+  Cosign and SLSA attestation verification commands, CI and release badges,
+  and the active `top/snapshot.v1` stability policy while keeping the honest
+  foundation-stage status notice.
+- Synchronized `dot-plugin.toml` to `0.2.566`.
+
 ## [0.2.565] - 2026-12-07
 
 First tagged release, shipped in lockstep with `dotfiles` `v0.2.565` (ADR-021).

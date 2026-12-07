@@ -6,7 +6,9 @@ All notable changes are recorded here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). dot-top ships at
 the dot family version.
 
-## Unreleased
+## [0.2.565] - 2026-12-07
+
+First tagged release, shipped in lockstep with `dotfiles` `v0.2.565` (ADR-021).
 
 ### Added
 
@@ -32,3 +34,7 @@ the dot family version.
   `--once --json` (`top/snapshot.v1`, empty collector list) and family
   exit codes.
 - `dot-plugin.toml` manifest for the `top` domain.
+
+### Changed
+
+- Synchronized `dot-plugin.toml` to `0.2.565` (`intelligence` alias marked removed past `0.2.538`) and updated pinned GitHub Actions (`step-security/harden-runner` `2.24.0`, `github/codeql-action` `4.39.5`, `sigstore/cosign-installer` `4.1.4`).

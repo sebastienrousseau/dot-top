@@ -39,7 +39,7 @@
 With [mise](https://mise.jdx.dev/):
 
 ```bash
-mise use -g github:sebastienrousseau/dot-top@0.2.566
+mise use -g github:sebastienrousseau/dot-top@0.2.567
 ```
 
 Pre-built archives for Linux, macOS and Windows (`amd64` and `arm64`) are
@@ -73,12 +73,12 @@ Download the archive you want with `SHA256SUMS` and
 `SHA256SUMS.sigstore.json`, then, with [cosign](https://github.com/sigstore/cosign)
 v3 or later, check, in order, that the checksums were
 signed by the release workflow of this repository for that tag, and that
-your archive matches them (shown below for `v0.2.566`):
+your archive matches them (shown below for `v0.2.567`):
 
 ```bash
 cosign verify-blob SHA256SUMS \
   --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity "https://github.com/sebastienrousseau/dot-top/.github/workflows/release.yml@refs/tags/v0.2.566" \
+  --certificate-identity "https://github.com/sebastienrousseau/dot-top/.github/workflows/release.yml@refs/tags/v0.2.567" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 sha256sum --check --ignore-missing SHA256SUMS   # macOS: shasum -a 256 --check --ignore-missing
 ```
@@ -88,7 +88,7 @@ tag in `sebastienrousseau/dot-top` can produce it, so a signature made
 anywhere else fails. To check where and how an archive was built:
 
 ```bash
-gh attestation verify dot-top_0.2.566_linux_amd64.tar.gz --repo sebastienrousseau/dot-top
+gh attestation verify dot-top_0.2.567_linux_amd64.tar.gz --repo sebastienrousseau/dot-top
 ```
 
 ---
@@ -104,7 +104,7 @@ Windows on amd64 and arm64. The binary is pure Go (`CGO_ENABLED=0`).
 
 ```bash
 dot-top --once --json
-# {"schema":"top/snapshot.v1","version":"0.2.566","collectors":[]}
+# {"schema":"top/snapshot.v1","version":"0.2.567","collectors":[]}
 ```
 
 (A local `make build` without `VERSION=...` reports `"version":"dev"`.) The

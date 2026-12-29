@@ -6,6 +6,15 @@ All notable changes are recorded here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). dot-top ships at
 the dot family version.
 
+## [0.2.580] - 2026-12-29
+
+Shipped in lockstep with `dotfiles` `v0.2.580` (ADR-021). No code changes.
+
+### Changed
+
+- Synchronized `dot-plugin.toml` and the `README.md` install and
+  verification commands to `0.2.580`.
+
 ## [0.2.579] - 2026-12-29
 
 Shipped in lockstep with `dotfiles` `v0.2.579` (ADR-021). No code changes.

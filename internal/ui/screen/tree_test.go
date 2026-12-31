@@ -168,3 +168,26 @@ func TestOnlyTheAgents(t *testing.T) {
 		}
 	}
 }
+
+func TestTheHardwareLine(t *testing.T) {
+	m := filled()
+	if m.hardware(80) != nil {
+		t.Error("a line about nothing")
+	}
+	m.Take(collect.Result{Collector: "hw", Sample: collect.Sample{Time: noon, Metrics: []collect.Metric{
+		{Name: "temp.cpu", Value: 61.5}, {Name: "gpu.busy", Value: 12}, {Name: "gpu.power", Value: 18}, {Name: "wait.cpu", Value: 0.9}, {Name: "wait.memory", Value: 30},
+	}}})
+	for width, want := range map[int]string{
+		80: "cpu 62°  gpu 12% 18W  waits cpu 1%  mem 30%", 20: "cpu 62°  gpu 12% 18W", 10: "cpu 62°",
+	} {
+		if got := strings.Join(m.hardware(width), "|"); got != want {
+			t.Errorf("%d: %q, want %q", width, got, want)
+		}
+	}
+	m.Colour = true
+	has(t, m.hardware(80)[0], " \x1b[1;31mmem 30%\x1b[0m")
+	m.Key("7")
+	if strings.Contains(shown(m), "waits") {
+		t.Error("7 did not hide it")
+	}
+}

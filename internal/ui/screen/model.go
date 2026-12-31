@@ -19,7 +19,7 @@ import (
 // Box is a part of the screen that a key shows or hides.
 type Box int
 
-// The boxes, in the order of their keys 1 to 6.
+// The boxes, in the order of their keys 1 to 7.
 const (
 	CPU Box = iota
 	Memory
@@ -27,6 +27,7 @@ const (
 	Network
 	Agents
 	Processes
+	Hardware
 	boxes
 )
 

@@ -57,8 +57,8 @@ func (m *Model) page() []string {
 }
 
 func (m *Model) onlyProcesses() bool {
-	for b := range Processes {
-		if !m.hidden[b] {
+	for b := range boxes {
+		if b != Processes && !m.hidden[b] {
 			return false
 		}
 	}
@@ -101,6 +101,9 @@ func (m *Model) status(width, height int) []string {
 	}
 	if !m.hidden[Network] {
 		out = append(out, m.pair(width, "net", "down ", "net.down", "up   ", "net.up")...)
+	}
+	if !m.hidden[Hardware] {
+		out = append(out, m.hardware(width)...)
 	}
 	if m.onlyAgents() {
 		return m.agentPage(width, height)
@@ -306,7 +309,7 @@ func (m *Model) footer() string {
 var helpText = [...]string{
 	"q  ctrl+c     quit", "up down  j k  select a process", "pgup pgdown   ten at once", "/             find by name",
 	"s             sort: cpu, memory, name", "t             tree", "enter         more about it",
-	"x             end, suspend, slow down", "space         pause", "1 cpu  2 mem  3 disk  4 net", "5 agents  6 processes", "a             only the agents, with their prompt cache",
+	"x             end, suspend, slow down", "space         pause", "1 cpu  2 mem  3 disk  4 net", "5 agents  6 processes  7 sensors", "a             only the agents, with their prompt cache",
 	"esc           clear, close",
 }
 

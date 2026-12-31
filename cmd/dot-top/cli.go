@@ -44,7 +44,7 @@ Options:
   -V, --version    Print the version and exit
   -v, --verbose    Log diagnostics to stderr
       --view NAME  Start with "agents" alone, or with "all" (the default)
-      --by NAME    For a report: by "agent" (the default) or "project"
+      --by NAME    For a report: by "agent" (the default), "model" or "project"
       --days N     For a report: the last N days, 1 (today) to 30
       --once       Sample once, print, and exit
       --json       With --once, measure or report: print JSON
@@ -107,7 +107,7 @@ func (o *options) valued(option string) func(string) error {
 	case "--view":
 		return one(&o.view, "agents", "all")
 	case "--by":
-		return one(&o.by, "agent", "project")
+		return one(&o.by, "agent", "model", "project")
 	case "--days":
 		return func(v string) (err error) {
 			if o.days, err = strconv.Atoi(v); err != nil || o.days < 1 || o.days > keepDays {

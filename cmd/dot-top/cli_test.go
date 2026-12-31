@@ -51,7 +51,7 @@ func TestRun(t *testing.T) {
 		{"view without a terminal", []string{"--view", "agents"}, 64, "", "needs a terminal"},
 		{"unknown short option", []string{"-x"}, 64, "", `unknown option "-x"`},
 		{"unknown command", []string{"explode"}, 127, "", `unknown command "explode"`},
-		{"report by nothing", []string{"report", "--by"}, 64, "", "--by needs agent or project"},
+		{"report by nothing", []string{"report", "--by"}, 64, "", "--by needs agent or model or project"},
 		{"report of no days", []string{"report", "--days", "0"}, 64, "", "--days needs a number from 1 to 30"},
 		{"measure extra word", []string{"measure", "now"}, 127, "", `unknown command "measure now"`},
 		{"double dash ends options", []string{"--", "-V"}, 127, "", `unknown command "-V"`},

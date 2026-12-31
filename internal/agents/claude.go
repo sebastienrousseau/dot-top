@@ -18,7 +18,8 @@ import (
 
 // Health is the state of a session's prompt cache.
 type Health struct {
-	Context int     // tokens of the last request
+	Model   string  // of the last request
+	Context int     // its tokens
 	Hit     float64 // percent of the last requests' tokens that came from the cache
 	Miss    string  // why the cache was last missed; empty when it was not
 	MissAt  time.Time
@@ -217,6 +218,7 @@ func (t *Transcript) health() (h Health, ok bool) {
 		all += r.input
 		cached += r.cached
 	}
-	h = Health{Context: t.last[len(t.last)-1].input, Hit: 100 * float64(cached) / float64(all), Miss: t.miss, MissAt: t.missAt}
+	now := t.last[len(t.last)-1]
+	h = Health{Model: now.model, Context: now.input, Hit: 100 * float64(cached) / float64(all), Miss: t.miss, MissAt: t.missAt}
 	return h, true
 }

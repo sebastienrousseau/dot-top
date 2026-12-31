@@ -28,7 +28,7 @@ the dot family version.
   of models are read from a transcript.
 - `dot-top record` keeps what it sees every ten seconds, for 30 days, in
   `~/.local/state/dot/top`; it runs only when you start it. `dot-top report`
-  tells from it how long each agent, or each project (`--by project`), ran,
+  tells from it how long each agent, or each project or model (`--by`), ran,
   waited for you, and what it took. Damage to a recording costs one minute.
 - `dot-top --once` prints what it measured, and with `--json` the same as
   `top/snapshot.v1`.

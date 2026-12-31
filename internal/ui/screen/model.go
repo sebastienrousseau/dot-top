@@ -42,7 +42,8 @@ type Agent struct {
 
 // Cache is how well an agent uses its prompt cache.
 type Cache struct {
-	Context int     // tokens of the last request
+	Model   string  // of the last request
+	Context int     // its tokens
 	Hit     float64 // percent of the last requests' tokens that were read from it
 	Miss    string  // why it was last missed, or empty
 	MissAt  time.Time

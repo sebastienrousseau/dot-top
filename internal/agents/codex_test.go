@@ -36,7 +36,7 @@ func TestCodex(t *testing.T) {
 	} {
 		tr := file(t, begin, c.then)
 		tr.Codex = true
-		if h := updated(t, tr); h.Miss != c.miss || h.Context != c.context || h.Hit != c.hit {
+		if h := updated(t, tr); h.Miss != c.miss || h.Model != map[bool]string{true: "b", false: "a"}[name == "another model"] || h.Context != c.context || h.Hit != c.hit {
 			t.Errorf("%s: %+v, want %+v", name, h, c)
 		}
 	}

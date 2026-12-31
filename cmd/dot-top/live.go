@@ -232,7 +232,7 @@ func agentsOf(sessions []host.Session, caches map[string]agents.Health, home str
 		}
 		a := screen.Agent{Tool: s.Agent, State: s.State, Path: s.Cwd, Folder: folder, Since: s.Time}
 		if h, ok := caches[s.ID]; ok {
-			a.Cache = &screen.Cache{Context: h.Context, Hit: h.Hit, Miss: h.Miss, MissAt: h.MissAt}
+			a.Cache = &screen.Cache{Model: h.Model, Context: h.Context, Hit: h.Hit, Miss: h.Miss, MissAt: h.MissAt}
 		}
 		out = append(out, a)
 	}

@@ -132,7 +132,7 @@ repository). Every family repository ships at the same family version.
 | Collectors | CPU, memory, disk, network, processes | built on Linux and macOS; on macOS each core on its own is not |
 | Agents | The state of each session, from the hooks of `dot cli hook` | built |
 | Agent attribution | Processor and memory of each session, with all that it started | built on Linux and macOS |
-| History | `dot-top record`, then `dot-top report --by agent` or `project`, `--days`, `--json` | built on Linux and macOS |
+| History | `dot-top record`, then `dot-top report --by agent`, `model` or `project`, `--days`, `--json` | built on Linux and macOS |
 | Hardware | Temperatures, graphics card (amdgpu), power, waiting (PSI) | built on Linux; other cards and macOS are not |
 | Prompt cache | Tokens, hit rate and the last miss with its reason (`--view agents`) | built for Claude Code and Codex |
 | Control | End, suspend, resume or slow a process; never one that reused its PID | built on Linux and macOS |

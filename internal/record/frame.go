@@ -33,8 +33,9 @@ type Agent struct {
 	Tool   string   `json:"tool"`
 	Folder string   `json:"dir"`
 	State  string   `json:"state"`
-	CPU    *float64 `json:"cpu,omitempty"` // percent of a core; nil: nobody can tell
-	Memory *uint64  `json:"mem,omitempty"` // bytes; nil as well
+	Model  string   `json:"model,omitempty"` // empty: nobody can tell
+	CPU    *float64 `json:"cpu,omitempty"`   // percent of a core; nil: nobody can tell
+	Memory *uint64  `json:"mem,omitempty"`   // bytes; nil as well
 }
 
 const (

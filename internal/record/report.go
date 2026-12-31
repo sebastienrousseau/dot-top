@@ -27,7 +27,13 @@ type Report struct {
 
 // Groups are what a report can be by.
 var Groups = map[string]func(Agent) string{
-	"agent":   func(a Agent) string { return a.Tool },
+	"agent": func(a Agent) string { return a.Tool },
+	"model": func(a Agent) string {
+		if a.Model == "" {
+			return "n/a"
+		}
+		return a.Model
+	},
 	"project": func(a Agent) string { return filepath.Clean(a.Folder) },
 }
 

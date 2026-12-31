@@ -150,12 +150,13 @@ func fourDays(t *testing.T, r *Recorder, start time.Time) {
 func TestReport(t *testing.T) {
 	cpu, memory := 50.0, uint64(100)
 	rec := Record{Seconds: 10, Agents: []Agent{
-		{Tool: "claude", Folder: "/a", State: "running", CPU: &cpu, Memory: &memory},
+		{Tool: "claude", Model: "opus", Folder: "/a", State: "running", CPU: &cpu, Memory: &memory},
 		{Tool: "claude", Folder: "/b/", State: "blocked", CPU: &cpu, Memory: &memory},
 		{Tool: "codex", Folder: "/b", State: "running"},
 	}}
 	for by, want := range map[string][]Row{
 		"agent":   {{Name: "claude", Running: 20, Blocked: 20, CPU: 20, PeakMemory: 200, Measured: 40}, {Name: "codex", Running: 20}},
+		"model":   {{Name: "n/a", Running: 20, Blocked: 20, CPU: 10, PeakMemory: 100, Measured: 20}, {Name: "opus", Running: 20, CPU: 10, PeakMemory: 100, Measured: 20}},
 		"project": {{Name: "/a", Running: 20, CPU: 10, PeakMemory: 100, Measured: 20}, {Name: "/b", Running: 20, Blocked: 20, CPU: 10, PeakMemory: 100, Measured: 20}},
 	} {
 		r := NewReport(Groups[by])

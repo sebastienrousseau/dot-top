@@ -97,6 +97,9 @@ func taken(m *screen.Model, now time.Time) record.Record {
 	maps.DeleteFunc(out.Metrics, func(name string, _ float64) bool { return strings.HasPrefix(name, "cpu.core.") })
 	for _, u := range m.Uses() {
 		a := record.Agent{Tool: u.Agent.Tool, Folder: u.Agent.Path, State: u.Agent.State}
+		if u.Agent.Cache != nil {
+			a.Model = u.Agent.Cache.Model
+		}
 		if u.Known {
 			a.CPU, a.Memory = &u.CPU, &u.Memory
 		}

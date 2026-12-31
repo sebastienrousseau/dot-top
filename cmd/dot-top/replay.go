@@ -29,7 +29,7 @@ func replay(o options, stdout, stderr io.Writer) int {
 		return exitFailed
 	}
 	if len(records) == 0 {
-		logf(stderr, "dot-top: nothing recorded; 'dot-top record' records while it runs\n")
+		logf(stderr, "dot-top: nothing recorded; 'dot-top record start' records while it runs\n")
 		return exitFailed
 	}
 	return onTerminal(stdout, stderr, func(ctx context.Context, p *painter.Painter, size func() (int, int)) error {

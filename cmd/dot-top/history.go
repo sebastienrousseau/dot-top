@@ -153,7 +153,7 @@ func report(o options, stdout, stderr io.Writer) int {
 
 func reportText(d reportDocument) string {
 	if d.Seconds == 0 {
-		return "nothing recorded; 'dot-top record' records while it runs\n"
+		return "nothing recorded; 'dot-top record start' records while it runs\n"
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%8s %8s %8s %8s  %s\n", "running", "waiting", "cpu", "memory", d.By)

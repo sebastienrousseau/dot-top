@@ -26,16 +26,16 @@ the dot family version.
   cache was last missed: another model, a compaction, a pause that was too
   long, or a changed prompt. For Claude Code and Codex. Only numbers, times and names
   of models are read from a transcript.
-- `dot-top record` keeps what it sees every ten seconds, for 30 days, in
+- `dot-top record start` keeps what it sees every ten seconds, for 30 days, in
   `~/.local/state/dot/top`; it runs only when you start it. `dot-top report`
   tells from it how long each agent, or each project or model (`--by`), ran,
   waited for you, and what it took. Damage to a recording costs one minute.
-- `dot-top replay` goes through the recordings on the same screen: left and
+- `dot-top record show` goes through the recordings on the same screen: left and
   right a minute, up and down an hour. `--days` takes in earlier days.
 - The first line of the live view tells what needs you: an agent that waits,
   a budget of your AI policy that is spent or nearly, full memory, heat. Your
   own limits go into `~/.config/dot/top/limits`; a fault in that file is named
-  and nothing starts. `dot-top record` writes each alert to stderr once.
+  and nothing starts. `dot-top record start` writes each alert to stderr once.
 - `dot-top --once` prints what it measured, and with `--json` the same as
   `top/snapshot.v1`.
 - `make budget` proves on the real program that the live view stays within

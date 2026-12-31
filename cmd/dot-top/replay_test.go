@@ -68,7 +68,7 @@ func TestAMomentOfARecording(t *testing.T) {
 
 func TestReplayOfNothing(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	if code, _, stderr := runCapture("replay"); code != exitFailed || !strings.Contains(stderr, "nothing recorded") {
+	if code, _, stderr := runCapture("record", "show"); code != exitFailed || !strings.Contains(stderr, "nothing recorded") {
 		t.Errorf("%d %q", code, stderr)
 	}
 }

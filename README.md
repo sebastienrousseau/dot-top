@@ -114,7 +114,7 @@ is `n/a`, with a reason.
 
 The first line tells what needs you: an agent that waits for two minutes, a
 budget of `dot agent budget show` that is spent or nearly, memory that is 95%
-full, or a part that is too hot for a minute. `dot-top record` writes each to
+full, or a part that is too hot for a minute. `dot-top record start` writes each to
 stderr when it begins. Your own limits go into `~/.config/dot/top/limits`:
 
 ```text
@@ -145,8 +145,8 @@ repository). Every family repository ships at the same family version.
 | Collectors | CPU, memory, disk, network, processes | built on Linux and macOS; on macOS each core on its own is not |
 | Agents | The state of each session, from the hooks of `dot cli hook` | built |
 | Agent attribution | Processor and memory of each session, with all that it started | built on Linux and macOS |
-| History | `dot-top record`, then `dot-top report --by agent`, `model` or `project`, `--days`, `--json` | built on Linux and macOS |
-| Replay | `dot-top replay`: a recording on the same screen, moved with the arrows, without the processes | built on Linux and macOS |
+| History | `dot-top record start`, then `dot-top report --by agent`, `model` or `project`, `--days`, `--json` | built on Linux and macOS |
+| Replay | `dot-top record show`: a recording on the same screen, moved with the arrows, without the processes | built on Linux and macOS |
 | Hardware | Temperatures, graphics card (amdgpu), power, waiting (PSI) | built on Linux; other cards and macOS are not |
 | Alerts | An agent that waits for you, a spent budget of the AI policy, memory or heat over its limit; yours in `~/.config/dot/top/limits` | built on Linux and macOS; heat on Linux |
 | Prompt cache | Tokens, hit rate and the last miss with its reason (`--view agents`) | built for Claude Code and Codex |
@@ -163,7 +163,7 @@ repository). Every family repository ships at the same family version.
 - For fleet or remote monitoring: dot-top reads the local host only and
   makes no network connections.
 - To be called at night: its alerts are on its screen, or on stderr of
-  `dot-top record`. It sends no message, and keeps recordings for 30 days.
+  `dot-top record start`. It sends no message, and keeps recordings for 30 days.
 
 ---
 

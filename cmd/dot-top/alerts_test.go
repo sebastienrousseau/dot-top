@@ -34,7 +34,7 @@ func TestAFaultInTheLimitsStopsIt(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", config)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	put(t, 0o600, "memory lots 5m\n", config, "dot", "top", "limits")
-	code, _, stderr := runCapture("record")
+	code, _, stderr := runCapture("record", "start")
 	if code != exitFailed || !strings.Contains(stderr, `limits: line 1: memory: "lots" is no number`) {
 		t.Errorf("%d %q", code, stderr)
 	}

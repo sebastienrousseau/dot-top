@@ -54,7 +54,7 @@ func recorded(t *testing.T) {
 	if err := recordUntil(ctx, r, &teller{alerts: watch, stderr: io.Discard}); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, stderr := runCapture("record"); code != exitFailed || !strings.Contains(stderr, "already") {
+	if code, _, stderr := runCapture("record", "start"); code != exitFailed || !strings.Contains(stderr, "already") {
 		t.Errorf("a second recorder: %d %q", code, stderr)
 	}
 	if err := r.Close(); err != nil {

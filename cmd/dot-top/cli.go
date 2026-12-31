@@ -195,6 +195,18 @@ func measure(o options, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
+// tellsAny reports whether the computer has something for the collector to
+// read. One without sensors, a virtual one, is not at fault: its snapshot
+// says what is missing and why.
+func tellsAny(c collect.Collector) bool {
+	for _, m := range c.Caps() {
+		if m.Supported {
+			return true
+		}
+	}
+	return false
+}
+
 // sampled reads each collector twice. The processes are counted, not listed:
 // top/snapshot.v1 has metrics only.
 func sampled(ctx context.Context, cs []collect.Collector, wait time.Duration) (snapshot, error) {
@@ -206,7 +218,7 @@ func sampled(ctx context.Context, cs []collect.Collector, wait time.Duration) (s
 		}
 		for i, c := range cs {
 			samples[i].Reset()
-			if err := c.Collect(ctx, &samples[i]); err != nil {
+			if err := c.Collect(ctx, &samples[i]); err != nil && tellsAny(c) {
 				return snap, fmt.Errorf("%s: %w", c.Name(), err)
 			}
 		}

@@ -30,6 +30,12 @@ type reading struct {
 // grows.
 const room = 2 << 10
 
+// warm is the size, in KiB, that both programs reach before Go first frees
+// what they no longer use, and keep: 9500 after hours. The recorder does so
+// little that a slow computer takes over a minute to get there. Growth that
+// ends below it says nothing yet; a leak goes past it, in the long run at least.
+const warm = 12 << 10
+
 // grew says what became more from the second quarter of a run to its last.
 func grew(all []reading) error {
 	quarter := len(all) / 4
@@ -47,7 +53,7 @@ func grew(all []reading) error {
 	last := len(all) - quarter
 	memory := func(r reading) int64 { return r.memory }
 	files := func(r reading) int64 { return int64(r.files) }
-	if a, b := middle(quarter, memory), middle(last, memory); b > a+room {
+	if a, b := middle(quarter, memory), middle(last, memory); b > max(a+room, warm) {
 		return fmt.Errorf("the memory grew from %d to %d KiB", a, b)
 	}
 	if a, b := middle(quarter, files), middle(last, files); b > a+2 {
@@ -70,6 +76,8 @@ func TestGrewTellsALeakFromAProgramThatWarmsUp(t *testing.T) {
 	}{
 		"steady":           {func(i int) reading { return reading{15000 + int64(i%7)*100, 12 + i%2} }, true},
 		"warms up":         {func(i int) reading { return reading{8000 + int64(min(i, 90))*80, 12} }, true},
+		"warms up slowly":  {func(i int) reading { return reading{6872 + int64(min(max(i-150, 0), 100))*25, 12} }, true},
+		"leaks when small": {func(i int) reading { return reading{6872 + int64(i)*20, 12} }, false},
 		"one high reading": {func(i int) reading { return reading{15000 + int64(i/399)*90000, 12} }, true},
 		"leaks memory":     {func(i int) reading { return reading{15000 + int64(i)*12, 12} }, false},
 		"leaks files":      {func(i int) reading { return reading{15000, 12 + i/40} }, false},

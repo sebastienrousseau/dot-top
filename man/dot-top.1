@@ -1,0 +1,139 @@
+.\" SPDX-License-Identifier: Apache-2.0 OR MIT
+.\" Copyright (c) 2026 Sebastien Rousseau
+.TH DOT\-TOP 1 "" "dot\-top @VERSION@" "User Commands"
+.SH NAME
+dot\-top \- show what the machine and its AI agents are doing
+.SH SYNOPSIS
+.B dot\-top
+.RI [ options ]
+.RI [ command ]
+.SH DESCRIPTION
+.B dot\-top
+shows the processor, memory, disks, network, the sessions of AI tools with
+their state, and the processes, and keeps the view up to date.
+Without a command it opens the live view, which needs a terminal.
+What the computer does not tell is shown as n/a or left out; no value is made
+up.
+.PP
+In the live view,
+.B ?
+lists the keys and
+.B q
+ends it.
+.SH COMMANDS
+.TP
+.B measure
+Sample once and print the result, as
+.B \-\-once
+does.
+.TP
+.B record start
+Record until ctrl+c, every ten seconds, for the reports. Recordings are kept
+for 30 days.
+.TP
+.B record show
+Go through the recordings on the same screen, with the arrow keys.
+.TP
+.B report show
+Print what each agent did and took, from the recordings.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Show the help and exit.
+.TP
+.BR \-V ", " \-\-version
+Print the version and exit.
+.TP
+.BR \-v ", " \-\-verbose
+Log diagnostics to standard error.
+.TP
+.BI \-\-view " NAME"
+Start with
+.B agents
+alone, or with
+.B all
+(the default).
+.TP
+.BI \-\-by " NAME"
+Group a report by
+.B agent
+(the default),
+.B model
+or
+.BR project .
+.TP
+.BI \-\-days " N"
+For
+.B record show
+and
+.BR "report show" :
+the last
+.I N
+days, from 1 (today) to 30.
+.TP
+.B \-\-once
+Sample once, print, and exit.
+.TP
+.B \-\-json
+Print JSON, with
+.BR \-\-once ,
+.BR measure ,
+.B report show
+or
+.BR "record show" ,
+which then lists the recorded days.
+.SH EXIT STATUS
+.TP
+.B 0
+It worked.
+.TP
+.B 1
+It failed; standard error says why.
+.TP
+.B 64
+The options were wrong, or the live view had no terminal.
+.TP
+.B 127
+There is no such command.
+.SH ENVIRONMENT
+.TP
+.B XDG_STATE_HOME
+Where the state is kept, in place of
+.IR ~/.local/state .
+.TP
+.B XDG_CONFIG_HOME
+Where your settings are, in place of
+.IR ~/.config .
+.TP
+.B CLAUDE_CONFIG_DIR
+The folder of settings of Claude Code, in place of
+.IR ~/.claude .
+.TP
+.B CODEX_HOME
+The folder of settings of Codex, in place of
+.IR ~/.codex .
+.TP
+.B NO_COLOR
+When it is set, no colours are used.
+.SH FILES
+.TP
+.I ~/.local/state/dot/top/
+The recordings.
+.TP
+.I ~/.config/dot/top/limits
+Your limits for alerts.
+.SH EXAMPLES
+.TP
+.B dot\-top \-\-view agents
+Watch the agents alone.
+.TP
+.B dot\-top \-\-once \-\-json
+Print one reading as JSON.
+.TP
+.B dot\-top report show \-\-by project \-\-days 7
+Print what each project took in the last week.
+.SH REPORTING BUGS
+https://github.com/sebastienrousseau/dot\-top/issues
+.SH SEE ALSO
+.BR dot (1),
+.BR top (1)

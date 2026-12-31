@@ -10,6 +10,7 @@ the dot family version.
 
 ### Added
 
+- A manual page, `man dot-top`, in `make install` and in each archive.
 - `dot-top` shows a live view on Linux and macOS: processor, memory, disks, network,
   the sessions of AI tools with their state, and the processes. It fits a
   quarter of a screen and fills a whole one. Keys: `?`.

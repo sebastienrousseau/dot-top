@@ -116,6 +116,10 @@ jobs:
               --certificate-oidc-issuer "$ISSUER" SHA256SUMS
           fi
           sha256sum --check --strict SHA256SUMS
+          for a in *.tar.gz; do
+            tar -xzOf "$a" man/man1/dot-top.1 | grep -q '^\.TH DOT\\-TOP 1 "" "dot\\-top [0-9]' ||
+              { echo "::error::$a has no manual page with its version"; exit 1; }
+          done
           n_archives=$(find . -maxdepth 1 \( -name '*.tar.gz' -o -name '*.zip' \) | wc -l)
           n_sboms=$(find . -maxdepth 1 -name '*.cyclonedx.json' | wc -l)
           [[ "$n_archives" -gt 0 && "$n_archives" == "$n_sboms" ]] || { echo "::error::${n_archives} archives but ${n_sboms} SBOMs"; exit 1; }

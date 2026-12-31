@@ -189,7 +189,7 @@ no telemetry. It is pure Go with cgo disabled.
 
 ## Documentation
 
-- User manual: not written yet (pre-release).
+- `man dot-top`, which `make install` and each archive of a release have ([source](man/dot-top.1)).
 - API reference: [pkg.go.dev](https://pkg.go.dev/github.com/sebastienrousseau/dot-top) once the module is published.
 - Developer docs: [`DEVELOPMENT.md`](DEVELOPMENT.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and the security assurance case, [`docs/ASSURANCE.md`](docs/ASSURANCE.md).
 - Project: [`ROADMAP.md`](ROADMAP.md), [`GOVERNANCE.md`](GOVERNANCE.md), [`CONTRIBUTING.md`](CONTRIBUTING.md). Report bugs and ideas in [GitHub issues](https://github.com/sebastienrousseau/dot-top/issues).

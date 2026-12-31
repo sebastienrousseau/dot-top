@@ -5,6 +5,10 @@ version: 2
 
 project_name: dot-top
 
+before:
+  hooks:
+    - make manpage VERSION={{ .Version }}
+
 builds:
   - id: dot-top
     main: ./cmd/dot-top
@@ -31,6 +35,11 @@ archives:
       - THIRD-PARTY-LICENSES.txt
       - README.md
       - CHANGELOG.md
+      - src: bin/dot-top.1
+        dst: man/man1
+        strip_parent: true
+        info:
+          mtime: "{{ .CommitDate }}"
 
 checksum:
   name_template: SHA256SUMS

@@ -6,6 +6,7 @@ package screen
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,8 +22,8 @@ const wide = 110
 // View returns the lines of the screen, at most as many as the window has,
 // each no wider than it.
 func (m *Model) View() []string {
-	if m.help {
-		return m.fitted(m.helpLines())
+	if m.help || len(m.detail) > 0 {
+		return m.page()
 	}
 	body := m.height - 1
 	var lines []string
@@ -40,6 +41,19 @@ func (m *Model) View() []string {
 		lines = append(lines, "")
 	}
 	return m.fitted(append(lines, m.footer()))
+}
+
+// page is the help or the detail, alone on the screen.
+func (m *Model) page() []string {
+	lines := m.detail
+	if m.help {
+		lines = helpText[:]
+	}
+	out := make([]string, m.height)
+	for i := range min(len(lines), m.height) {
+		out[i] = fit(clean(lines[i]), m.width)
+	}
+	return out
 }
 
 func (m *Model) onlyProcesses() bool {
@@ -171,13 +185,25 @@ func (m *Model) agentLines(width, most int) []string {
 			s = alarm
 		}
 		row := fit(fmt.Sprintf("%-8s", clean(a.State)), width)
-		rest := fmt.Sprintf(" %-9s%s", clean(a.Tool), clean(a.Folder))
+		rest := fmt.Sprintf(" %-9s", clean(a.Tool))
+		if width >= 60 {
+			rest = m.usage(i) + rest
+		}
 		if !m.now.IsZero() && width >= 50 {
 			rest = fmt.Sprintf(" %4s%s", age(m.now.Sub(a.Since)), rest)
 		}
+		rest += tail(clean(a.Folder), width-len(row)-len([]rune(rest)))
 		out = append(out, m.paint(s, row)+fit(rest, width-len(row)))
 	}
 	return out
+}
+
+// usage is what an agent and all that it started take.
+func (m *Model) usage(agent int) string {
+	if agent >= len(m.used) || !m.used[agent].ok {
+		return fmt.Sprintf(" %5s %6s", "n/a", "n/a")
+	}
+	return fmt.Sprintf(" %5.1f %6s", m.used[agent].cpu, bytesOf(float64(m.used[agent].rss)))
 }
 
 // table is the list of processes, scrolled to the selected one.
@@ -193,8 +219,12 @@ func (m *Model) table(width, height int) []string {
 	rows := height - 1
 	first := max(m.selected-rows+1, 0)
 	for i := first; i < len(m.shown) && i < first+rows; i++ {
-		line := fit(row(m.shown[i], width), width)
-		if i == m.selected && m.selected > 0 {
+		indent := 0
+		if i < len(m.depth) {
+			indent = min(m.depth[i], width/8)
+		}
+		line := fit(row(m.shown[i], width, indent), width)
+		if i == m.selected && (m.selected > 0 || m.target.PID != 0) {
 			line = m.paint(reverse, line)
 		}
 		out = append(out, line)
@@ -203,42 +233,40 @@ func (m *Model) table(width, height int) []string {
 }
 
 // row is one process; a narrow window leaves the PID and the state out.
-func row(p collect.Process, width int) string {
+func row(p collect.Process, width, indent int) string {
+	name := strings.Repeat("  ", indent) + clean(p.Name)
 	cpu := "n/a"
 	if !math.IsNaN(p.CPU) {
 		cpu = strconv.FormatFloat(p.CPU, 'f', 1, 64)
 	}
 	if width < 40 {
-		return fmt.Sprintf("%5s %6s %s", cpu, bytesOf(float64(p.RSS)), clean(p.Name))
+		return fmt.Sprintf("%5s %6s %s", cpu, bytesOf(float64(p.RSS)), name)
 	}
-	return fmt.Sprintf("%5s %6s %7d %c %s", cpu, bytesOf(float64(p.RSS)), p.PID, p.State, clean(p.Name))
+	return fmt.Sprintf("%5s %6s %7d %c %s", cpu, bytesOf(float64(p.RSS)), p.PID, p.State, name)
 }
 
 func (m *Model) footer() string {
 	text := "q quit  / find  s sort  ? keys"
 	switch {
+	case m.target.PID != 0:
+		text = m.menu()
+	case m.told != "":
+		text = m.told
 	case m.typing:
 		text = "type a name  enter keep  esc clear"
 	case m.paused:
 		text = "PAUSED  space go on  q quit"
 	case m.width >= 70:
-		text = "q quit  / find  s sort  space pause  1-6 boxes  ? keys"
+		text = "q quit  / find  s sort  t tree  x end  enter more  ? keys"
 	}
 	return fit(text, m.width)
 }
 
 var helpText = [...]string{
 	"q  ctrl+c     quit", "up down  j k  select a process", "pgup pgdown   ten at once", "/             find by name",
-	"s             sort: cpu, memory, name", "space         pause", "1 cpu  2 mem  3 disk  4 net", "5 agents  6 processes",
+	"s             sort: cpu, memory, name", "t             tree", "enter         more about it",
+	"x             end, suspend, slow down", "space         pause", "1 cpu  2 mem  3 disk  4 net", "5 agents  6 processes",
 	"esc           clear, close",
-}
-
-func (m *Model) helpLines() []string {
-	out := make([]string, 0, len(helpText))
-	for _, l := range helpText {
-		out = append(out, fit(l, m.width))
-	}
-	return out
 }
 
 // style is how a text looks. Colours are the terminal's own sixteen, which
@@ -316,6 +344,19 @@ func fit(s string, width int) string {
 		return s
 	}
 	return string(r[:max(width, 0)])
+}
+
+// tail cuts a folder at its start: its end tells it from the others.
+func tail(s string, width int) string {
+	r := []rune(s)
+	if len(r) <= width || width < 2 {
+		return s
+	}
+	r = r[len(r)-width+1:]
+	if i := slices.Index(r, '/'); i > 0 {
+		r = r[i:]
+	}
+	return "…" + string(r)
 }
 
 // visible is the width of a text with styles.

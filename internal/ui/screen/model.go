@@ -32,8 +32,10 @@ const (
 
 // Agent is a session of an AI tool, as its hook reported it last.
 type Agent struct {
-	Tool, State, Folder string
-	Since               time.Time
+	Tool, State string
+	Path        string // its folder in full, which finds its process
+	Folder      string // the same as a person writes it, with ~
+	Since       time.Time
 }
 
 // sortKey orders the processes.
@@ -62,7 +64,14 @@ type Model struct {
 	missing       map[string]string // collector: why it gave nothing
 	procs         []collect.Process
 	shown         []collect.Process // procs, filtered and sorted
+	depth         []int             // of each shown one, in the tree
+	tree          bool
+	target        collect.Process // the menu is about it; PID 0: no menu
+	wanted        Request
+	told          string
+	detail        []string
 	agents        []Agent
+	used          []use // by each agent
 	now           time.Time
 	order         sortKey
 	filter        string
@@ -88,6 +97,7 @@ func (m *Model) Resize(width, height int) { m.width, m.height = max(width, 1), m
 func (m *Model) SetAgents(a []Agent) {
 	if !m.paused {
 		m.agents = a
+		m.used = m.uses()
 	}
 }
 
@@ -118,6 +128,7 @@ func (m *Model) Take(r collect.Result) {
 	if r.Collector == "proc" {
 		m.procs = r.Sample.Processes
 		m.arrange()
+		m.used = m.uses()
 	}
 }
 
@@ -140,13 +151,21 @@ func (m *Model) arrange() {
 		}
 	}
 	slices.SortFunc(m.shown, m.compare)
-	m.selected = min(m.selected, max(len(m.shown)-1, 0))
-	for i, p := range m.shown {
-		if chosen.PID != 0 && p.PID == chosen.PID && p.Start == chosen.Start && m.selected != 0 {
-			m.selected = i
-			break
-		}
+	m.depth = m.depth[:0]
+	if m.tree {
+		m.asTree()
 	}
+	m.follow(chosen)
+}
+
+// follow selects the same process again, wherever it is now. The first row
+// is no choice of anybody: it stays the first.
+func (m *Model) follow(chosen collect.Process) {
+	i := slices.IndexFunc(m.shown, func(p collect.Process) bool { return p.PID == chosen.PID && p.Start == chosen.Start })
+	if i < 0 || m.selected == 0 {
+		i = min(m.selected, max(len(m.shown)-1, 0))
+	}
+	m.selected = i
 }
 
 func (m *Model) compare(a, b collect.Process) int {
@@ -176,8 +195,13 @@ func (m *Model) Key(k string) bool {
 	if k == "ctrl+c" {
 		return false
 	}
-	if m.typing {
+	m.told, m.detail = "", nil
+	switch {
+	case m.typing:
 		m.typed(k)
+		return true
+	case m.target.PID != 0:
+		m.answer(k)
 		return true
 	}
 	if len(k) == 1 && k[0] >= '1' && k[0] < '1'+byte(boxes) {
@@ -202,6 +226,15 @@ func (m *Model) command(k string) {
 		m.order = (m.order + 1) % sortKeys
 		m.selected = 0
 		m.arrange()
+	case "t":
+		m.tree = !m.tree
+		m.arrange()
+	case "x":
+		m.ask()
+	case "enter":
+		if m.selected < len(m.shown) {
+			m.wanted = Request{Process: m.shown[m.selected], Do: "detail"}
+		}
 	case "space", "p":
 		m.paused = !m.paused
 	default:

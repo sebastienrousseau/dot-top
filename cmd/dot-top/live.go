@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"os/signal"
@@ -17,6 +18,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/sebastienrousseau/dot-top/internal/collect"
+	"github.com/sebastienrousseau/dot-top/internal/control"
 	"github.com/sebastienrousseau/dot-top/internal/host"
 	painter "github.com/sebastienrousseau/dot-top/internal/term"
 	"github.com/sebastienrousseau/dot-top/internal/ui/screen"
@@ -123,7 +125,38 @@ func (v *view) loop(ctx context.Context, results <-chan collect.Result, agents <
 
 // key returns false when the live view is to end: by a key, or because the
 // terminal closed.
-func (v *view) key(k string, open bool) bool { return open && v.model.Key(k) }
+func (v *view) key(k string, open bool) bool {
+	if !open || !v.model.Key(k) {
+		return false
+	}
+	if r, ok := v.model.Wanted(); ok {
+		v.fulfil(r)
+	}
+	return true
+}
+
+// actions are the answers of the menu.
+var actions = map[string]control.Action{
+	"end": control.End, "force": control.Force, "suspend": control.Suspend, "resume": control.Resume, "slow": control.Slow,
+}
+
+// fulfil does what was asked for and tells how it went.
+func (v *view) fulfil(r screen.Request) {
+	name := fmt.Sprintf("%s %d", r.Process.Name, r.Process.PID)
+	if r.Do == "detail" {
+		if lines := host.Detail(r.Process); lines != nil {
+			v.model.ShowDetail(lines)
+		} else {
+			v.model.Tell(name + ": n/a, it has ended or this system has no details yet")
+		}
+		return
+	}
+	if err := control.Do(control.Target{PID: r.Process.PID, Start: r.Process.Start}, actions[r.Do]); err != nil {
+		v.model.Tell(fmt.Sprintf("%s: %s: %v", name, r.Do, err))
+		return
+	}
+	v.model.Tell(name + ": " + r.Do + ": done")
+}
 
 // readKeys sends what is typed, until the terminal closes.
 func readKeys(ctx context.Context, in io.Reader, keys chan<- string) {
@@ -187,7 +220,7 @@ func agentsOf(sessions []host.Session, home string) []screen.Agent {
 		if home != "" && (folder == home || strings.HasPrefix(folder, home+"/")) {
 			folder = "~" + folder[len(home):]
 		}
-		out = append(out, screen.Agent{Tool: s.Agent, State: s.State, Folder: folder, Since: s.Time})
+		out = append(out, screen.Agent{Tool: s.Agent, State: s.State, Path: s.Cwd, Folder: folder, Since: s.Time})
 	}
 	return out
 }

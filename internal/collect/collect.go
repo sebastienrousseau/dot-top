@@ -43,6 +43,7 @@ type Process struct {
 	PID, PPID int
 	Start     uint64 // the kernel's start time of the process, in its own unit
 	Name      string
+	Folder    string  // where it works; only for the programs a collector was asked to look at
 	State     byte    // as ps prints it: R, S, D, T, Z...
 	CPU       float64 // percent of one core since the last Sample; NaN before there are two
 	RSS       uint64  // resident memory in bytes

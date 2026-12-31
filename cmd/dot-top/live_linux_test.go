@@ -127,6 +127,50 @@ func TestLiveShowsTheMachineAndGivesTheTerminalBack(t *testing.T) {
 	term.waitFor(t, "\x1b[?25h\x1b[?1049l")
 }
 
+// The whole way, by keys alone: find a process, open the menu, end it.
+func TestKeysEndAProcess(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds the binary")
+	}
+	name := filepath.Join(t.TempDir(), "dottopvictim")
+	sleep, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Skip("no sleep")
+	}
+	program, err := os.ReadFile(sleep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(name, program, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	victim := exec.Command(name, "60")
+	if err := victim.Start(); err != nil {
+		t.Skipf("a copy of sleep does not run here: %v", err)
+	}
+	t.Cleanup(func() { _ = victim.Process.Kill() })
+	term, cmd := startLive(t, 100, 30)
+	press := func(keys, then string) {
+		t.Helper()
+		if _, err := term.main.WriteString(keys); err != nil {
+			t.Fatal(err)
+		}
+		term.waitFor(t, then)
+	}
+	press("/dottopv\r", "S dottopvictim")
+	press("\r", "command   "+name)
+	press("j", "processes 1 by")
+	press("x", fmt.Sprintf("dottopvictim %d: y end", victim.Process.Pid))
+	press("y", "end: done")
+	if err := victim.Wait(); err == nil || victim.ProcessState.Sys().(syscall.WaitStatus).Signal() != syscall.SIGTERM {
+		t.Errorf("it ended with %v", err)
+	}
+	press("q", "\x1b[?1049l")
+	if err := cmd.Wait(); err != nil {
+		t.Error(err)
+	}
+}
+
 // TestBudget runs only when asked for, since other work on the computer
 // would be measured too: DOT_TOP_BUDGET=1 (make budget, and CI).
 func TestBudget(t *testing.T) {

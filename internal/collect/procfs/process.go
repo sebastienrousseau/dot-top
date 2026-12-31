@@ -21,11 +21,13 @@ type Processes struct {
 	Root     string // "/proc"
 	PageSize uint64
 	Hz       uint64 // clock ticks in a second
-	file     reader
-	path     []byte
-	last     map[identity]uint64
-	next     map[identity]uint64
-	at       time.Time
+	// Folders names the programs whose working folder is read as well.
+	Folders map[string]bool
+	file    reader
+	path    []byte
+	last    map[identity]uint64
+	next    map[identity]uint64
+	at      time.Time
 }
 
 // identity names one process for good: a PID alone is used again.
@@ -62,16 +64,10 @@ func (p *Processes) Collect(ctx context.Context, dst *collect.Sample) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		p.path = append(append(append(p.path[:0], p.Root...), '/'), name...)
-		b, err := p.file.read(string(append(p.path, "/stat"...)))
-		if err != nil {
-			continue
-		}
-		proc, used, ok := parseStat(b)
+		proc, used, ok := p.one(name)
 		if !ok {
 			continue
 		}
-		proc.RSS *= p.PageSize
 		id := identity{proc.PID, proc.Start}
 		if before, seen := p.last[id]; seen && used >= before && ticksSince > 0 {
 			proc.CPU = 100 * float64(used-before) / ticksSince
@@ -81,6 +77,23 @@ func (p *Processes) Collect(ctx context.Context, dst *collect.Sample) error {
 	}
 	p.last, p.next, p.at = p.next, p.last, dst.Time
 	return nil
+}
+
+// one reads a process; ok is false when it has ended.
+func (p *Processes) one(name string) (proc collect.Process, used uint64, ok bool) {
+	p.path = append(append(append(p.path[:0], p.Root...), '/'), name...)
+	b, err := p.file.read(string(append(p.path, "/stat"...)))
+	if err != nil {
+		return proc, 0, false
+	}
+	if proc, used, ok = parseStat(b); !ok {
+		return proc, 0, false
+	}
+	proc.RSS *= p.PageSize
+	if p.Folders[proc.Name] {
+		proc.Folder, _ = os.Readlink(string(append(p.path, "/cwd"...))) // empty when it is another user's
+	}
+	return proc, used, true
 }
 
 // pids lists the folders of processes.

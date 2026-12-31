@@ -21,6 +21,10 @@ type Session struct {
 	Time  time.Time `json:"time"`
 }
 
+// agentTools are the programs that report sessions through dot cli hook, by
+// the name of their process.
+var agentTools = map[string]bool{"claude": true, "codex": true, "gemini": true, "agy": true, "opencode": true, "kiro-cli": true, "crush": true}
+
 // recent is how old a report may be. A tool that was killed reports no end,
 // so its last state would stand for ever.
 const recent = 24 * time.Hour

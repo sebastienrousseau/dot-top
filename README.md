@@ -131,7 +131,8 @@ repository). Every family repository ships at the same family version.
 | CLI | `--help`, `--version`, `--verbose`, `--once --json`, family exit codes | built |
 | Collectors | CPU, memory, disk, network, processes | built on Linux; macOS not started |
 | Agents | The state of each session, from the hooks of `dot cli hook` | built |
-| Agent attribution | Which processes belong to which session | not started |
+| Agent attribution | Processor and memory of each session, with all that it started | built on Linux |
+| Control | End, suspend, resume or slow a process; never one that reused its PID | built on Linux |
 | Live view | A quarter to a whole screen; sort, find, pause; at most 1% of a core and 20 MiB (`make budget`) | built |
 
 ---
@@ -139,7 +140,6 @@ repository). Every family repository ships at the same family version.
 ## When not to use dot-top
 
 - On macOS and Windows: it measures nothing there yet. Use btop or htop.
-- To end or renice a process: not built yet.
 - For fleet or remote monitoring: dot-top reads the local host only and
   makes no network connections.
 - For alerting or long-term retention: it keeps a short in-memory history.

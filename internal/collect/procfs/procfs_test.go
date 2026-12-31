@@ -186,6 +186,30 @@ func TestNothingToReadIsAnError(t *testing.T) {
 	}
 }
 
+func TestDetail(t *testing.T) {
+	root := folder(t, map[string]string{
+		"10/stat": stat("10", "a", "1", "7", "3"), "10/cmdline": "a\x00--b\x00c d\x00",
+		"10/status": "Name:\ta\nUid:\t1000\t1000\nThreads:\t4\n",
+	})
+	if err := os.Symlink("/work", filepath.Join(root, "10/cwd")); err != nil {
+		t.Fatal(err)
+	}
+	got, ok := DetailOf(root, 10, 7)
+	if want := (Detail{Command: "a --b c d", Folder: "/work", User: "1000", Threads: 4}); !ok || got != want {
+		t.Errorf("%+v (%v), want %+v", got, ok, want)
+	}
+	if _, ok := DetailOf(root, 10, 8); ok {
+		t.Error("another process's detail was given")
+	}
+	if _, ok := DetailOf(root, 11, 7); ok {
+		t.Error("detail of a process that is not there")
+	}
+	c := &Processes{Root: root, PageSize: 1, Hz: 100, Folders: map[string]bool{"a": true}}
+	if s := collected(t, c); s.Processes[0].Folder != "/work" {
+		t.Errorf("folder %q", s.Processes[0].Folder)
+	}
+}
+
 func FuzzParseStat(f *testing.F) {
 	f.Add([]byte(stat("10", "a) b (c", "100", "7", "3")))
 	f.Add([]byte("1 (x"))

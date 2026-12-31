@@ -13,6 +13,11 @@ the dot family version.
 - `dot-top` shows a live view on Linux: processor, memory, disks, network,
   the sessions of AI tools with their state, and the processes. It fits a
   quarter of a screen and fills a whole one. Keys: `?`.
+- `t` shows the processes as a tree, `enter` tells more about one, and `x`
+  ends, suspends, resumes or slows it. A process that got the PID of the one
+  you chose is never touched. On Linux.
+- Each agent's line shows what it takes with all that it started, or n/a
+  where two sessions of a tool share a folder.
 - `dot-top --once` prints what it measured, and with `--json` the same as
   `top/snapshot.v1`.
 - `make budget` proves on the real program that the live view stays within

@@ -8,6 +8,10 @@ the dot family version.
 
 ## [Unreleased]
 
+## [0.2.583] - 2027-01-01
+
+Shipped in lockstep with `dotfiles` `v0.2.583` (ADR-021).
+
 ### Added
 
 - A manual page, `man dot-top`, in `make install` and in each archive.

@@ -8,7 +8,7 @@
 schema = "cli/manifest.v1"
 name = "top"
 domain = "top"
-version = "0.2.582"
+version = "0.2.583"
 license = "Apache-2.0 OR MIT"
 summary = "what the machine and its agents are doing"
 default = "tui"

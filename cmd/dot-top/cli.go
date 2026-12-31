@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,27 +36,31 @@ Without a command it shows a live view; ? there lists the keys.
 
 Commands:
   measure          Sample once and print the result (same as --once)
-  report show      Usage report (planned, not built)
+  record           Record until ctrl+c, for reports; keeps 30 days
+  report show      What each agent did and took, from the recordings
 
 Options:
   -h, --help       Show this help and exit
   -V, --version    Print the version and exit
   -v, --verbose    Log diagnostics to stderr
       --view NAME  Start with "agents" alone, or with "all" (the default)
+      --by NAME    For a report: by "agent" (the default) or "project"
+      --days N     For a report: the last N days, 1 (today) to 30
       --once       Sample once, print, and exit
-      --json       With --once or measure: print a top/snapshot.v1 document
+      --json       With --once, measure or report: print JSON
 `
 
 type options struct {
 	help, version, verbose, once, json bool
-	view                               string
+	view, by                           string
+	days                               int
 	command                            []string
 }
 
 var errUsage = errors.New("usage")
 
 func parseArgs(args []string) (options, error) {
-	var o options
+	o := options{view: "all", by: "agent", days: 1}
 	flags := map[string]*bool{
 		"-h": &o.help, "--help": &o.help,
 		"-V": &o.version, "--version": &o.version,
@@ -67,11 +73,11 @@ func parseArgs(args []string) (options, error) {
 			o.command = append(o.command, args[i+1:]...)
 			break
 		}
-		if a == "--view" {
-			if i++; i == len(args) || args[i] != "agents" && args[i] != "all" {
-				return o, fmt.Errorf("%w: --view needs agents or all", errUsage)
+		if set := o.valued(a); set != nil {
+			i++
+			if err := set(strings.Join(args[min(i, len(args)):min(i+1, len(args))], "")); err != nil {
+				return o, fmt.Errorf("%w: %s needs %w", errUsage, a, err)
 			}
-			o.view = args[i]
 			continue
 		}
 		if p, ok := flags[a]; ok {
@@ -84,6 +90,33 @@ func parseArgs(args []string) (options, error) {
 		o.command = append(o.command, a)
 	}
 	return o, nil
+}
+
+// valued returns what stores the value of an option that has one, or nil.
+func (o *options) valued(option string) func(string) error {
+	one := func(to *string, names ...string) func(string) error {
+		return func(v string) error {
+			if !slices.Contains(names, v) {
+				return errors.New(strings.Join(names, " or "))
+			}
+			*to = v
+			return nil
+		}
+	}
+	switch option {
+	case "--view":
+		return one(&o.view, "agents", "all")
+	case "--by":
+		return one(&o.by, "agent", "project")
+	case "--days":
+		return func(v string) (err error) {
+			if o.days, err = strconv.Atoi(v); err != nil || o.days < 1 || o.days > keepDays {
+				return errors.New("a number from 1 to 30")
+			}
+			return nil
+		}
+	}
+	return nil
 }
 
 // snapshot is the --json document. Collectors is empty where the system has
@@ -129,8 +162,9 @@ func dispatch(o options, stdout, stderr io.Writer) int {
 	case "measure":
 		return measure(o, stdout, stderr)
 	case "report", "report show":
-		logf(stderr, "dot-top: %q is planned but not built yet\n", cmd)
-		return exitUnknown
+		return report(o, stdout, stderr)
+	case "record":
+		return keepRecording(stderr)
 	default:
 		logf(stderr, "dot-top: unknown command %q\nTry 'dot-top --help'.\n", cmd)
 		return exitUnknown

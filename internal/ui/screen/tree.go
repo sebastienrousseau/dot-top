@@ -53,6 +53,27 @@ type use struct {
 // place is where a program works.
 type place struct{ tool, folder string }
 
+// Use is what an agent takes, with all that it started. Known is false where
+// nobody can tell.
+type Use struct {
+	Agent  Agent
+	CPU    float64 // percent of a core
+	Memory uint64  // bytes
+	Known  bool
+}
+
+// Uses returns what each agent takes now.
+func (m *Model) Uses() []Use {
+	out := make([]Use, 0, len(m.agents))
+	for i, a := range m.agents {
+		out = append(out, Use{Agent: a, CPU: m.used[i].cpu, Memory: m.used[i].rss, Known: m.used[i].ok})
+	}
+	return out
+}
+
+// Values returns the last value of each metric. It is not to be changed.
+func (m *Model) Values() map[string]float64 { return m.values }
+
 // uses finds what each agent takes. A session is known by its program and
 // folder; where that fits more than one, nobody can tell, and it stays n/a.
 func (m *Model) uses() []use {

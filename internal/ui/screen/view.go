@@ -388,6 +388,9 @@ func age(d time.Duration) string {
 	return strconv.Itoa(int(d.Hours()/24)) + "d"
 }
 
+// Clean makes a text of another program safe to show.
+func Clean(s string) string { return clean(s) }
+
 // clean makes a text of another program safe to show: no control character
 // reaches the terminal, and each character is one column wide.
 func clean(s string) string {

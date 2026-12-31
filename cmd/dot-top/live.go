@@ -181,10 +181,7 @@ func readKeys(ctx context.Context, in io.Reader, keys chan<- string) {
 
 // watchAgents reads the agents' reports every other second.
 func watchAgents(ctx context.Context, out chan<- []screen.Agent) {
-	state, home := os.Getenv("XDG_STATE_HOME"), os.Getenv("HOME")
-	if state == "" {
-		state = filepath.Join(home, ".local", "state")
-	}
+	state, home := stateFolder(), os.Getenv("HOME")
 	settings := os.Getenv("CLAUDE_CONFIG_DIR")
 	if settings == "" {
 		settings = filepath.Join(home, ".claude")

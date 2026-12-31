@@ -26,6 +26,10 @@ the dot family version.
   cache was last missed: another model, a compaction, a pause that was too
   long, or a changed prompt. For Claude Code. Only numbers, times and names
   of models are read from a transcript.
+- `dot-top record` keeps what it sees every ten seconds, for 30 days, in
+  `~/.local/state/dot/top`; it runs only when you start it. `dot-top report`
+  tells from it how long each agent, or each project (`--by project`), ran,
+  waited for you, and what it took. Damage to a recording costs one minute.
 - `dot-top --once` prints what it measured, and with `--json` the same as
   `top/snapshot.v1`.
 - `make budget` proves on the real program that the live view stays within

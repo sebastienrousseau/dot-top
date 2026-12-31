@@ -29,7 +29,7 @@ type library struct {
 	timebase    func(info *[2]uint32) int32
 
 	host     uint32
-	task     uint32
+	self     uint32  // this program, to the kernel
 	nsPer    float64 // nanoseconds in a unit of the kernel's clock
 	pageSize uint64
 }
@@ -56,7 +56,7 @@ var system = sync.OnceValues(func() (*library, error) {
 		return nil, errors.New("mac: the clock's unit is unknown")
 	}
 	l.host, l.nsPer, l.pageSize = l.hostSelf(), float64(base[0])/float64(base[1]), uint64(unix.Getpagesize()) // #nosec G115 -- positive
-	l.task = taskSelf()
+	l.self = taskSelf()
 	return l, nil
 })
 

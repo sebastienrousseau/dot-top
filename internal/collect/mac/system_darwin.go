@@ -89,7 +89,7 @@ func (c *CPU) eachCore(l *library, dst *collect.Sample) error {
 	if code := l.processors(l.host, cpuLoad, &cores, &info, &count); code != 0 {
 		return failed("host_processor_info", code)
 	}
-	defer l.deallocate(l.task, info, uint64(count)*4)
+	defer l.deallocate(l.self, info, uint64(count)*4)
 	list := unsafe.Slice((*ticks)(info), count/4) // #nosec G103 -- the kernel says how long it is
 	if len(c.cores) != len(list) {
 		c.cores = make([]ticks, len(list))

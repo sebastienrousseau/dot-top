@@ -67,6 +67,7 @@ const history = 256
 // Model is the state of the screen.
 type Model struct {
 	Colour bool // styles are allowed; states are always named in words too
+	Theme  Theme
 
 	width, height int
 	hidden        [boxes]bool

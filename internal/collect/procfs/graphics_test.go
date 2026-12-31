@@ -153,3 +153,45 @@ func TestWhoCanTellTheWorkOfACard(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 }
+
+// Zero is a value: an idle card uses no memory and draws no watts.
+func TestNothingIsNotMissing(t *testing.T) {
+	root := folder(t, map[string]string{
+		"sys/drm/card0/device/gpu_busy_percent": "0\n", "sys/drm/card0/device/mem_info_vram_used": "0\n",
+		"sys/drm/card1/device/gpu_busy_percent": "0\n", "sys/drm/card1/device/mem_info_vram_used": "9\n",
+		"sys/hwmon/hwmon0/name": "amdgpu\n", "sys/hwmon/hwmon0/temp1_input": "0\n", "sys/hwmon/hwmon0/power1_average": "0\n",
+		"sys/hwmon/hwmon1/name": "nvme\n", "sys/hwmon/hwmon1/temp1_input": "70000\n", "sys/hwmon/hwmon1/device/power/runtime_status": "suspended\n",
+		"sys/hwmon/hwmon2/name": "xe\n", "sys/hwmon/hwmon2/energy1_input": "7\n",
+	})
+	h := &Hardware{Sys: root + "/sys", Proc: root}
+	at(h, 0)
+	s := at(h, 1)
+	for _, name := range []string{"gpu.busy", "gpu.mem", "gpu.power", "temp.gpu"} {
+		if v, ok := s.Value(name); !ok || v != 0 {
+			t.Errorf("%s = %v, %v", name, v, ok)
+		}
+	}
+	none(t, s, "temp.disk", "temp.cpu")
+	if got := nvidiaCards("0, 0, 0, 0\n"); len(got) != 1 || got[0] != (card{}) {
+		t.Errorf("%+v", got)
+	}
+}
+
+func TestTheEnergyCounterOfTheProcessor(t *testing.T) {
+	const energy = "sys/powercap/intel-rapl:0/energy_uj"
+	for content, reason := range map[string]string{"5\n": "", "": "Linux lets only root read the energy counter"} {
+		h := &Hardware{Sys: folder(t, map[string]string{energy: content}) + "/sys", Proc: t.TempDir()}
+		c, ok := h.Caps().Lookup("cpu.power")
+		if !ok || c.Supported != (reason == "") || c.Reason != reason {
+			t.Errorf("%q: %+v", content, c)
+		}
+	}
+	for text, wanted := range map[string]bool{
+		"some avg10=0.00 x": true, "some avg10=100 x": true, "some avg10=101 x": false, "some avg10=-1 x": false, "some": false, "full avg10=1 x": false,
+		"some avg10=2": true,
+	} {
+		if _, ok := waited(folder(t, map[string]string{"cpu": text}) + "/cpu"); ok != wanted {
+			t.Errorf("%q: %v", text, ok)
+		}
+	}
+}

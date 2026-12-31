@@ -41,7 +41,7 @@ func replay(o options, stdout, stderr io.Writer) int {
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		go readKeys(ctx, os.Stdin, keys)
-		r := &player{records: records, at: len(records) - 1, colour: os.Getenv("NO_COLOR") == ""}
+		r := &player{records: records, at: len(records) - 1, colour: os.Getenv("NO_COLOR") == "", theme: theme(os.Getenv)}
 		return r.loop(ctx, p, size, keys)
 	})
 }
@@ -95,6 +95,7 @@ type player struct {
 	records []record.Record
 	at      int
 	colour  bool
+	theme   screen.Theme
 }
 
 func (r *player) loop(ctx context.Context, p *painter.Painter, size func() (int, int), keys <-chan string) error {
@@ -154,6 +155,7 @@ func (r *player) seek(by time.Duration) {
 // shown is the screen of the record, with the graphs that led to it.
 func (r *player) shown(width, height int) []string {
 	m := screen.New(r.colour)
+	m.Theme = r.theme
 	m.Resize(width, height)
 	for i := max(r.at-behind, 0); i <= r.at; i++ {
 		for _, name := range []string{"cpu", "mem", "disk", "net", "sensors"} {

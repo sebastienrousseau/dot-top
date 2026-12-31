@@ -38,7 +38,7 @@ func live(o options, stdout, stderr io.Writer) int {
 		return exitFailed
 	}
 	return onTerminal(stdout, stderr, func(ctx context.Context, p *painter.Painter, size func() (int, int)) error {
-		v := &view{model: screen.New(os.Getenv("NO_COLOR") == ""), painter: p, size: size, alerts: watch}
+		v := &view{model: newScreen(), painter: p, size: size, alerts: watch}
 		v.model.OnlyAgents(o.view == "agents")
 		return v.run(ctx, os.Stdin)
 	})

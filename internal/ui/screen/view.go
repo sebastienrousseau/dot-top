@@ -334,8 +334,8 @@ var helpText = [...]string{
 	"esc           clear, close",
 }
 
-// style is how a text looks. Colours are the terminal's own sixteen, which
-// its theme chose to be readable.
+// style is how a text looks. Colours are the terminal's own sixteen, unless
+// a Theme has its own.
 type style string
 
 const (
@@ -350,7 +350,7 @@ func (m *Model) paint(s style, text string) string {
 	if s == plain || !m.Colour {
 		return text
 	}
-	return "\x1b[" + string(s) + "m" + text + "\x1b[0m"
+	return "\x1b[" + string(m.Theme.of(s)) + "m" + text + "\x1b[0m"
 }
 
 func level(v, most float64) style {

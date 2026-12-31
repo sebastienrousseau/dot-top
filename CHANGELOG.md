@@ -23,6 +23,9 @@ the dot family version.
   the disk or memory. On macOS: the graphics card. What a computer does not tell is left out, and a card
   that sleeps is not woken. Intel and NVIDIA are tested on recorded values
   only, not on a card.
+- Warnings and alarms take the colours of the dotfiles theme, where they reach
+  a contrast of 7:1 on its background and the terminal shows all colours. Over
+  ssh the terminal's own colours stay.
 - `a`, or `--view agents`, shows the agents alone, each with the tokens of
   its last request, how much of its prompts the cache served, and why the
   cache was last missed: another model, a compaction, a pause that was too

@@ -69,22 +69,27 @@ func TestCPUWhileOneCoreIsBusy(t *testing.T) {
 	if busy := value(t, s, "cpu.total"); busy < 60/cores || busy > 100.1 {
 		t.Errorf("%v%% busy with one of %v cores busy", busy, cores)
 	}
-	var sum, most float64
-	n := 0
-	for _, m := range s.Metrics {
-		if strings.HasPrefix(m.Name, "cpu.core.") {
-			n, sum, most = n+1, sum+m.Value, max(most, m.Value)
-		}
-	}
-	if float64(n) != cores || most < 40 {
-		t.Errorf("%d cores of %v, the busiest %v%%", n, cores, most)
-	}
-	near(t, "the mean of the cores", sum/cores, value(t, s, "cpu.total"), 15)
+	checkCores(t, s, cores)
 	load, err := strconv.ParseFloat(strings.Fields(output(t, "sysctl", "-n", "vm.loadavg"))[1], 64)
 	if err != nil {
 		t.Fatal(err)
 	}
 	near(t, "load.1", value(t, s, "load.1"), load, 1)
+}
+
+// checkCores holds the cores against their number and against the whole.
+func checkCores(t *testing.T, s collect.Sample, cores float64) {
+	t.Helper()
+	var n, sum, most float64
+	for _, m := range s.Metrics {
+		if strings.HasPrefix(m.Name, "cpu.core.") {
+			n, sum, most = n+1, sum+m.Value, max(most, m.Value)
+		}
+	}
+	if n != cores || most < 40 {
+		t.Errorf("%v cores of %v, the busiest %v%%", n, cores, most)
+	}
+	near(t, "the mean of the cores", sum/cores, value(t, s, "cpu.total"), 15)
 }
 
 func TestMemoryIsWhatVMStatSays(t *testing.T) {

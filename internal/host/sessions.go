@@ -16,6 +16,7 @@ import (
 // Session is the last report of an AI tool's hook (cli/agent-event.v1).
 type Session struct {
 	Agent string    `json:"agent"`
+	ID    string    `json:"session"`
 	State string    `json:"state"`
 	Cwd   string    `json:"cwd"`
 	Time  time.Time `json:"time"`

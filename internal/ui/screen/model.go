@@ -36,6 +36,15 @@ type Agent struct {
 	Path        string // its folder in full, which finds its process
 	Folder      string // the same as a person writes it, with ~
 	Since       time.Time
+	Cache       *Cache // nil where nobody can tell
+}
+
+// Cache is how well an agent uses its prompt cache.
+type Cache struct {
+	Context int     // tokens of the last request
+	Hit     float64 // percent of the last requests' tokens that were read from it
+	Miss    string  // why it was last missed, or empty
+	MissAt  time.Time
 }
 
 // sortKey orders the processes.
@@ -208,8 +217,24 @@ func (m *Model) Key(k string) bool {
 		m.hidden[k[0]-'1'] = !m.hidden[k[0]-'1']
 		return true
 	}
-	m.command(k)
+	if !m.look(k) {
+		m.command(k)
+	}
 	return k != "q"
+}
+
+// look changes what is shown; false: k is no key for that.
+func (m *Model) look(k string) bool {
+	switch k {
+	case "a":
+		m.OnlyAgents(!m.onlyAgents())
+	case "t":
+		m.tree = !m.tree
+		m.arrange()
+	default:
+		return false
+	}
+	return true
 }
 
 // command does what a key stands for while no name is typed.
@@ -226,9 +251,6 @@ func (m *Model) command(k string) {
 		m.order = (m.order + 1) % sortKeys
 		m.selected = 0
 		m.arrange()
-	case "t":
-		m.tree = !m.tree
-		m.arrange()
 	case "x":
 		m.ask()
 	case "enter":
@@ -240,6 +262,22 @@ func (m *Model) command(k string) {
 	default:
 		m.move(k)
 	}
+}
+
+// OnlyAgents hides everything but the agents, or shows everything.
+func (m *Model) OnlyAgents(only bool) {
+	for b := range boxes {
+		m.hidden[b] = only && b != Agents
+	}
+}
+
+func (m *Model) onlyAgents() bool {
+	for b := range boxes {
+		if m.hidden[b] != (b != Agents) {
+			return false
+		}
+	}
+	return true
 }
 
 // typed edits the filter.

@@ -45,3 +45,26 @@ func TestSessionsThatAreOverAreLeftOut(t *testing.T) {
 		t.Errorf("after the end: %+v", got)
 	}
 }
+
+func TestCachesAreFoundByTheSession(t *testing.T) {
+	projects := t.TempDir()
+	const session = "1234abcd-0000"
+	line := `{"type":"assistant","timestamp":"2026-12-31T10:00:00Z","message":{"id":"m","usage":{"input_tokens":1,"cache_read_input_tokens":3}}}` + "\n"
+	if err := os.MkdirAll(filepath.Join(projects, "-x"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(projects, "-x", session+".jsonl"), []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c := &Caches{Projects: projects}
+	asked := []Session{{Agent: "claude", ID: session}, {Agent: "codex", ID: session}, {Agent: "claude", ID: "../*"}, {Agent: "claude", ID: "no-such-session"}}
+	for range 2 {
+		got := c.Of(asked)
+		if len(got) != 1 || got[session].Context != 4 || got[session].Hit != 75 {
+			t.Errorf("%+v", got)
+		}
+	}
+	if c.Of(nil); len(c.known) != 0 {
+		t.Error("a session that is over is still followed")
+	}
+}

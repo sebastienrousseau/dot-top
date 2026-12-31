@@ -4,9 +4,16 @@
 package host
 
 import (
+	"time"
+
 	"github.com/sebastienrousseau/dot-top/internal/collect"
 	"github.com/sebastienrousseau/dot-top/internal/collect/mac"
 )
+
+// Apart is the time between the two readings that a rate needs. Asked more
+// often than about once a second, macOS gives the same processor counters
+// again.
+const Apart = 1100 * time.Millisecond
 
 // Collectors returns what can be measured on macOS.
 func Collectors() []collect.Collector {

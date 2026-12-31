@@ -17,6 +17,7 @@ import (
 
 	"golang.org/x/term"
 
+	"github.com/sebastienrousseau/dot-top/internal/agents"
 	"github.com/sebastienrousseau/dot-top/internal/collect"
 	"github.com/sebastienrousseau/dot-top/internal/control"
 	"github.com/sebastienrousseau/dot-top/internal/host"
@@ -29,7 +30,7 @@ import (
 const together = 60 * time.Millisecond
 
 // live shows the screen until a key or a signal ends it.
-func live(stdout, stderr io.Writer) int {
+func live(o options, stdout, stderr io.Writer) int {
 	out, isFile := stdout.(*os.File)
 	if !isFile || !term.IsTerminal(int(out.Fd())) || !term.IsTerminal(int(os.Stdin.Fd())) { // #nosec G115 -- a descriptor is small
 		logf(stderr, "dot-top: the live view needs a terminal; try 'dot-top --once'\n")
@@ -59,6 +60,7 @@ func live(stdout, stderr io.Writer) int {
 		return w, h
 	}
 	v := &view{model: screen.New(os.Getenv("NO_COLOR") == ""), painter: p, size: size}
+	v.model.OnlyAgents(o.view == "agents")
 	if err := v.run(ctx, os.Stdin); err != nil {
 		restore()
 		logf(stderr, "dot-top: %v\n", err)
@@ -79,19 +81,19 @@ func (v *view) run(ctx context.Context, in io.Reader) error {
 	defer cancel()
 	results := make(chan collect.Result, 8)
 	keys := make(chan string, 8)
-	agents := make(chan []screen.Agent, 1)
+	reports := make(chan []screen.Agent, 1)
 	s, err := collect.NewScheduler(results, host.Collectors()...)
 	if err != nil {
 		return err
 	}
 	go s.Run(ctx)
 	go readKeys(ctx, in, keys)
-	go watchAgents(ctx, agents)
-	return v.loop(ctx, results, agents, keys)
+	go watchAgents(ctx, reports)
+	return v.loop(ctx, results, reports, keys)
 }
 
 // loop is the only one that touches the model and the screen.
-func (v *view) loop(ctx context.Context, results <-chan collect.Result, agents <-chan []screen.Agent, keys <-chan string) error {
+func (v *view) loop(ctx context.Context, results <-chan collect.Result, reports <-chan []screen.Agent, keys <-chan string) error {
 	resized := make(chan os.Signal, 1)
 	notifyResize(resized)
 	v.model.Resize(v.size())
@@ -103,7 +105,7 @@ func (v *view) loop(ctx context.Context, results <-chan collect.Result, agents <
 		case r := <-results:
 			v.model.Take(r)
 			draw.Reset(together)
-		case a := <-agents:
+		case a := <-reports:
 			v.model.SetAgents(a)
 			draw.Reset(together)
 		case k, open := <-keys:
@@ -183,11 +185,17 @@ func watchAgents(ctx context.Context, out chan<- []screen.Agent) {
 	if state == "" {
 		state = filepath.Join(home, ".local", "state")
 	}
+	settings := os.Getenv("CLAUDE_CONFIG_DIR")
+	if settings == "" {
+		settings = filepath.Join(home, ".claude")
+	}
+	caches := &host.Caches{Projects: filepath.Join(settings, "projects")}
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
 	for {
+		sessions := host.Sessions(ctx, state, time.Now())
 		select {
-		case out <- agentsOf(host.Sessions(ctx, state, time.Now()), home):
+		case out <- agentsOf(sessions, caches.Of(sessions), home):
 		case <-ctx.Done():
 			return
 		}
@@ -200,7 +208,7 @@ func watchAgents(ctx context.Context, out chan<- []screen.Agent) {
 }
 
 // agentsOf puts those that wait for a person first, then the latest.
-func agentsOf(sessions []host.Session, home string) []screen.Agent {
+func agentsOf(sessions []host.Session, caches map[string]agents.Health, home string) []screen.Agent {
 	rank := map[string]int{"blocked": 0, "error": 1, "running": 2}
 	order := func(state string) int {
 		if n, ok := rank[state]; ok {
@@ -220,7 +228,11 @@ func agentsOf(sessions []host.Session, home string) []screen.Agent {
 		if home != "" && (folder == home || strings.HasPrefix(folder, home+"/")) {
 			folder = "~" + folder[len(home):]
 		}
-		out = append(out, screen.Agent{Tool: s.Agent, State: s.State, Path: s.Cwd, Folder: folder, Since: s.Time})
+		a := screen.Agent{Tool: s.Agent, State: s.State, Path: s.Cwd, Folder: folder, Since: s.Time}
+		if h, ok := caches[s.ID]; ok {
+			a.Cache = &screen.Cache{Context: h.Context, Hit: h.Hit, Miss: h.Miss, MissAt: h.MissAt}
+		}
+		out = append(out, a)
 	}
 	return out
 }

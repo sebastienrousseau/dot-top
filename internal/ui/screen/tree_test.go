@@ -6,6 +6,7 @@ package screen
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sebastienrousseau/dot-top/internal/collect"
 )
@@ -136,4 +137,34 @@ func TestAnAgentIsChargedForAllItStarted(t *testing.T) {
 	}
 	m.Take(processes(list...))
 	has(t, shown(m), " 61.0   200M claude   ~/a", "n/a    n/a codex    ~/b")
+}
+
+func TestOnlyTheAgents(t *testing.T) {
+	m := filled()
+	m.SetAgents([]Agent{
+		{Tool: "claude", State: "running", Folder: "~/a", Cache: &Cache{Context: 222433, Hit: 96.4, Miss: "compacted", MissAt: noon.Add(-12 * time.Minute)}},
+		{Tool: "codex", State: "idle", Folder: "~/b"},
+	})
+	m.Resize(70, 20)
+	m.Key("a")
+	text := shown(m)
+	has(t, text, "222K tokens, 96% cached, missed 12m ago: compacted", "tokens n/a")
+	m.Resize(45, 20)
+	has(t, shown(m), "222K tokens, 96% cached, compacted 12m ago")
+	if strings.Contains(text, "cpu") || strings.Contains(text, "processes") {
+		t.Errorf("more than the agents:\n%s", text)
+	}
+	for w := 1; w < 100; w += 9 {
+		for h := 1; h < 9; h++ {
+			checkFits(t, m, w, h)
+		}
+	}
+	m.Resize(70, 20)
+	m.Key("a")
+	has(t, shown(m), "cpu", "processes")
+	for n, want := range map[int]string{7: "7", 1499: "1K", 999499: "999K", 999500: "1.0M"} {
+		if got := count(n); got != want {
+			t.Errorf("%d is %q, want %q", n, got, want)
+		}
+	}
 }

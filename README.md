@@ -132,6 +132,7 @@ repository). Every family repository ships at the same family version.
 | Collectors | CPU, memory, disk, network, processes | built on Linux and macOS; on macOS each core on its own is not |
 | Agents | The state of each session, from the hooks of `dot cli hook` | built |
 | Agent attribution | Processor and memory of each session, with all that it started | built on Linux and macOS |
+| Prompt cache | Tokens, hit rate and the last miss with its reason (`--view agents`) | built for Claude Code |
 | Control | End, suspend, resume or slow a process; never one that reused its PID | built on Linux and macOS |
 | Live view | A quarter to a whole screen; sort, find, pause; at most 1% of a core and 20 MiB (`make budget`) | built |
 

@@ -5,10 +5,14 @@ package host
 
 import (
 	"os"
+	"time"
 
 	"github.com/sebastienrousseau/dot-top/internal/collect"
 	"github.com/sebastienrousseau/dot-top/internal/collect/procfs"
 )
+
+// Apart is the time between the two readings that a rate needs.
+const Apart = 250 * time.Millisecond
 
 // Collectors returns what can be measured on Linux.
 func Collectors() []collect.Collector {

@@ -5,7 +5,14 @@
 
 package host
 
-import "github.com/sebastienrousseau/dot-top/internal/collect"
+import (
+	"time"
+
+	"github.com/sebastienrousseau/dot-top/internal/collect"
+)
+
+// Apart is the time between the two readings that a rate needs.
+const Apart = 250 * time.Millisecond
 
 // Detail knows nothing yet.
 func Detail(collect.Process) []string { return nil }

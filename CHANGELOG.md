@@ -18,6 +18,11 @@ the dot family version.
   you chose is not touched.
 - Each agent's line shows what it takes with all that it started, or n/a
   where two sessions of a tool share a folder.
+- `a`, or `--view agents`, shows the agents alone, each with the tokens of
+  its last request, how much of its prompts the cache served, and why the
+  cache was last missed: another model, a compaction, a pause that was too
+  long, or a changed prompt. For Claude Code. Only numbers, times and names
+  of models are read from a transcript.
 - `dot-top --once` prints what it measured, and with `--json` the same as
   `top/snapshot.v1`.
 - `make budget` proves on the real program that the live view stays within

@@ -133,23 +133,20 @@ func TestKeysEndAProcess(t *testing.T) {
 		t.Skip("builds the binary")
 	}
 	name := filepath.Join(t.TempDir(), "dottopvictim")
-	sleep, err := exec.LookPath("sleep")
-	if err != nil {
-		t.Skip("no sleep")
+	if err := os.WriteFile(name, []byte("#!/bin/sh\nread -r x\n"), 0o700); err != nil {
+		t.Fatal(err)
 	}
-	program, err := os.ReadFile(sleep)
+	victim := exec.Command(name)
+	open, err := victim.StdinPipe() // it waits for a line that never comes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(name, program, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	victim := exec.Command(name, "60")
 	if err := victim.Start(); err != nil {
-		t.Skipf("a copy of sleep does not run here: %v", err)
+		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = victim.Process.Kill() })
+	t.Cleanup(func() { _ = open.Close(); _ = victim.Process.Kill() })
 	term, cmd := startLive(t, 100, 30)
+	term.waitFor(t, "processes ")
 	press := func(keys, then string) {
 		t.Helper()
 		if _, err := term.main.WriteString(keys); err != nil {
@@ -158,7 +155,7 @@ func TestKeysEndAProcess(t *testing.T) {
 		term.waitFor(t, then)
 	}
 	press("/dottopv\r", "S dottopvictim")
-	press("\r", "command   "+name)
+	press("\r", "command   /bin/sh "+name)
 	press("j", "processes 1 by")
 	press("x", fmt.Sprintf("dottopvictim %d: y end", victim.Process.Pid))
 	press("y", "end: done")

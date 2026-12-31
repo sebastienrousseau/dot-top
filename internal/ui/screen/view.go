@@ -102,6 +102,9 @@ func (m *Model) status(width, height int) []string {
 	if !m.hidden[Network] {
 		out = append(out, m.pair(width, "net", "down ", "net.down", "up   ", "net.up")...)
 	}
+	if m.onlyAgents() {
+		return m.agentPage(width, height)
+	}
 	if !m.hidden[Agents] && len(m.agents) > 0 {
 		out = append(out, m.agentLines(width, max(height/4, 2))...)
 	}
@@ -176,26 +179,61 @@ func (m *Model) none(width int, box string) string {
 // agentLines lists the agents: those that wait for a person first.
 func (m *Model) agentLines(width, most int) []string {
 	out := []string{m.paint(bold, fit(fmt.Sprintf("agents %d", len(m.agents)), width))}
-	for i, a := range m.agents {
+	for i := range m.agents {
 		if i == most {
 			return append(out, fit(fmt.Sprintf("  and %d more", len(m.agents)-most), width))
 		}
-		s := plain
-		if a.State == "blocked" || a.State == "error" {
-			s = alarm
-		}
-		row := fit(fmt.Sprintf("%-8s", clean(a.State)), width)
-		rest := fmt.Sprintf(" %-9s", clean(a.Tool))
-		if width >= 60 {
-			rest = m.usage(i) + rest
-		}
-		if !m.now.IsZero() && width >= 50 {
-			rest = fmt.Sprintf(" %4s%s", age(m.now.Sub(a.Since)), rest)
-		}
-		rest += tail(clean(a.Folder), width-len(row)-len([]rune(rest)))
-		out = append(out, m.paint(s, row)+fit(rest, width-len(row)))
+		out = append(out, m.agentLine(i, width))
 	}
 	return out
+}
+
+func (m *Model) agentLine(i, width int) string {
+	a := m.agents[i]
+	s := plain
+	if a.State == "blocked" || a.State == "error" {
+		s = alarm
+	}
+	row := fit(fmt.Sprintf("%-8s", clean(a.State)), width)
+	rest := fmt.Sprintf(" %-9s", clean(a.Tool))
+	if width >= 60 {
+		rest = m.usage(i) + rest
+	}
+	if !m.now.IsZero() && width >= 50 {
+		rest = fmt.Sprintf(" %4s%s", age(m.now.Sub(a.Since)), rest)
+	}
+	rest += tail(clean(a.Folder), width-len(row)-len([]rune(rest)))
+	return m.paint(s, row) + fit(rest, width-len(row))
+}
+
+// agentPage shows the agents alone, each with its prompt cache under it.
+func (m *Model) agentPage(width, height int) []string {
+	out := []string{m.paint(bold, fit(fmt.Sprintf("agents %d", len(m.agents)), width))}
+	for i := range m.agents {
+		if len(out)+2 > height {
+			break
+		}
+		out = append(out, m.agentLine(i, width), m.cacheLine(m.agents[i].Cache, width))
+	}
+	return out
+}
+
+func (m *Model) cacheLine(c *Cache, width int) string {
+	if c == nil {
+		return fit("  tokens n/a", width)
+	}
+	text, s := fmt.Sprintf("  %s tokens, %.0f%% cached", count(c.Context), c.Hit), plain
+	if c.Miss != "" {
+		format := ", missed %[2]s: %[1]s"
+		if width < 60 {
+			format = ", %s %s"
+		}
+		text += fmt.Sprintf(format, clean(c.Miss), ago(m.now.Sub(c.MissAt)))
+	}
+	if c.Hit < 50 {
+		s = warn
+	}
+	return m.paint(s, fit(text, width))
 }
 
 // usage is what an agent and all that it started take.
@@ -260,7 +298,7 @@ func (m *Model) footer() string {
 	case m.paused:
 		text = "PAUSED  space go on  q quit"
 	case m.width >= 70:
-		text = "q quit  / find  s sort  t tree  x end  enter more  ? keys"
+		text = "q quit  / find  s sort  t tree  x end  a agents  ? keys"
 	}
 	return fit(text, m.width)
 }
@@ -268,7 +306,7 @@ func (m *Model) footer() string {
 var helpText = [...]string{
 	"q  ctrl+c     quit", "up down  j k  select a process", "pgup pgdown   ten at once", "/             find by name",
 	"s             sort: cpu, memory, name", "t             tree", "enter         more about it",
-	"x             end, suspend, slow down", "space         pause", "1 cpu  2 mem  3 disk  4 net", "5 agents  6 processes",
+	"x             end, suspend, slow down", "space         pause", "1 cpu  2 mem  3 disk  4 net", "5 agents  6 processes", "a             only the agents, with their prompt cache",
 	"esc           clear, close",
 }
 
@@ -315,6 +353,24 @@ func bytesOf(v float64) string {
 		return strconv.FormatFloat(v, 'f', 1, 64) + units[i:i+1]
 	}
 	return strings.TrimSpace(strconv.FormatFloat(v, 'f', 0, 64) + units[i:i+1])
+}
+
+// count writes a number of tokens: 812, 142K, 1.2M.
+func count(n int) string {
+	switch {
+	case n < 1000:
+		return strconv.Itoa(n)
+	case n < 999500:
+		return strconv.Itoa((n+500)/1000) + "K"
+	}
+	return strconv.FormatFloat(float64(n)/1e6, 'f', 1, 64) + "M"
+}
+
+func ago(d time.Duration) string {
+	if d < time.Minute {
+		return "now"
+	}
+	return age(d) + " ago"
 }
 
 func age(d time.Duration) string {

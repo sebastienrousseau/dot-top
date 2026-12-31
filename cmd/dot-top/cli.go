@@ -40,12 +40,14 @@ Options:
   -h, --help       Show this help and exit
   -V, --version    Print the version and exit
   -v, --verbose    Log diagnostics to stderr
+      --view NAME  Start with "agents" alone, or with "all" (the default)
       --once       Sample once, print, and exit
       --json       With --once or measure: print a top/snapshot.v1 document
 `
 
 type options struct {
 	help, version, verbose, once, json bool
+	view                               string
 	command                            []string
 }
 
@@ -59,10 +61,18 @@ func parseArgs(args []string) (options, error) {
 		"-v": &o.verbose, "--verbose": &o.verbose,
 		"--once": &o.once, "--json": &o.json,
 	}
-	for i, a := range args {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
 		if a == "--" {
 			o.command = append(o.command, args[i+1:]...)
 			break
+		}
+		if a == "--view" {
+			if i++; i == len(args) || args[i] != "agents" && args[i] != "all" {
+				return o, fmt.Errorf("%w: --view needs agents or all", errUsage)
+			}
+			o.view = args[i]
+			continue
 		}
 		if p, ok := flags[a]; ok {
 			*p = true
@@ -115,7 +125,7 @@ func dispatch(o options, stdout, stderr io.Writer) int {
 			logf(stderr, "dot-top: --json needs --once or the measure command\n")
 			return exitUsage
 		}
-		return live(stdout, stderr)
+		return live(o, stdout, stderr)
 	case "measure":
 		return measure(o, stdout, stderr)
 	case "report", "report show":
@@ -127,11 +137,8 @@ func dispatch(o options, stdout, stderr io.Writer) int {
 	}
 }
 
-// apart is the time between the two readings that a rate needs.
-const apart = 250 * time.Millisecond
-
 func measure(o options, stdout, stderr io.Writer) int {
-	snap, err := sampled(context.Background(), host.Collectors(), apart)
+	snap, err := sampled(context.Background(), host.Collectors(), host.Apart)
 	if err != nil {
 		logf(stderr, "dot-top: %v\n", err)
 		return exitFailed

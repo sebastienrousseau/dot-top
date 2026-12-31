@@ -22,7 +22,7 @@ func Collectors() []collect.Collector {
 		&procfs.Memory{Root: proc},
 		&procfs.Disk{Root: proc, Sys: "/sys/block"},
 		&procfs.Network{Root: proc},
-		&procfs.Hardware{Sys: "/sys/class", Proc: proc},
+		&procfs.Hardware{Sys: "/sys/class", Proc: proc, Nvidia: procfs.NvidiaTool()},
 		// Linux counts these ticks at 100 a second on every platform Go has.
 		&procfs.Processes{Root: proc, PageSize: uint64(os.Getpagesize()), Hz: 100, Folders: agentTools}, // #nosec G115 -- a page size is positive
 	}

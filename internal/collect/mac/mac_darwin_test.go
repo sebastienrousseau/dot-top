@@ -182,6 +182,24 @@ func twice(t *testing.T) map[int]collect.Process {
 	return byPID
 }
 
+// ioreg prints the same registry. A virtual Mac has a card that tells nothing.
+func TestGraphicsIsWhatIoregSays(t *testing.T) {
+	tells := strings.Contains(output(t, "ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"), `"Device Utilization %"=`)
+	g := new(Graphics)
+	if got := g.Caps()[0]; got.Supported != tells || (got.Reason == "") != tells {
+		t.Errorf("ioreg tells it: %v; %+v", tells, got)
+	}
+	var s collect.Sample
+	err := g.Collect(context.Background(), &s)
+	if (err == nil) != tells {
+		t.Errorf("ioreg tells it: %v; %v", tells, err)
+	}
+	if busy, ok := s.Value("gpu.busy"); ok != tells || busy < 0 || busy > 100 {
+		t.Errorf("ioreg tells it: %v; %v%%, %v", tells, busy, ok)
+	}
+	t.Logf("%v", s.Metrics)
+}
+
 func TestProcessesAreWhatPSSays(t *testing.T) {
 	pid := sleeper(t)
 	byPID := twice(t)

@@ -21,7 +21,10 @@ import (
 type Hardware struct {
 	Sys  string // "/sys/class"
 	Proc string // "/proc"
+	// Nvidia asks the cards at these PCI addresses (AskNvidia); nil: no one.
+	Nvidia func(ctx context.Context, cards string) ([]byte, error)
 
+	cards  graphicsState
 	energy uint64
 	at     time.Time
 }
@@ -45,7 +48,7 @@ func (h *Hardware) Caps() collect.Capabilities {
 		power = collect.Capability{Metric: "cpu.power", Reason: "Linux lets only root read the energy counter"}
 	}
 	return collect.Capabilities{
-		has("gpu.busy", h.Sys+"/drm/card*/device/gpu_busy_percent", "no graphics driver here tells it (amdgpu does)"),
+		h.graphicsCap(),
 		has("temp.cpu", h.Sys+"/hwmon/hwmon*/temp1_input", "no sensors"),
 		has("wait.cpu", h.Proc+"/pressure/cpu", "the kernel was built without PSI"),
 		power,
@@ -53,10 +56,10 @@ func (h *Hardware) Caps() collect.Capabilities {
 }
 
 // Collect implements collect.Collector.
-func (h *Hardware) Collect(_ context.Context, dst *collect.Sample) error {
+func (h *Hardware) Collect(ctx context.Context, dst *collect.Sample) error {
 	dst.Time = time.Now()
-	h.graphics(dst)
-	h.sensors(dst)
+	temp, watts := h.graphics(ctx, dst)
+	h.sensors(dst, temp, watts)
 	h.power(dst)
 	for _, r := range []string{"cpu", "io", "memory"} {
 		if v, ok := waited(h.Proc + "/pressure/" + r); ok {
@@ -69,60 +72,53 @@ func (h *Hardware) Collect(_ context.Context, dst *collect.Sample) error {
 	return nil
 }
 
-// graphics reads the busiest card. One that sleeps is left asleep: reading
-// it would wake it and cost a laptop its battery.
-func (h *Hardware) graphics(dst *collect.Sample) {
-	cards, err := filepath.Glob(h.Sys + "/drm/card*/device/gpu_busy_percent")
-	if err != nil {
-		return
-	}
-	best, busiest := "", uint64(0)
-	for _, c := range cards {
-		dir := filepath.Dir(c)
-		if asleep(dir) {
-			continue
-		}
-		if v, ok := count(c); ok && (best == "" || v > busiest) {
-			best, busiest = dir, v
-		}
-	}
-	if best == "" {
-		return
-	}
-	dst.Add("gpu.busy", "%", float64(busiest))
-	if v, ok := count(best + "/mem_info_vram_used"); ok {
-		dst.Add("gpu.mem", "B", float64(v))
-	}
+// kinds are the drivers' names of what they measure.
+var kinds = map[string]string{
+	"k10temp": "cpu", "zenpower": "cpu", "coretemp": "cpu", "cpu_thermal": "cpu",
+	"amdgpu": "gpu", "nouveau": "gpu", "i915": "gpu", "xe": "gpu", "nvme": "disk", "drivetemp": "disk",
 }
 
-// sensors reads the hottest of each kind. The names are the drivers'.
-func (h *Hardware) sensors(dst *collect.Sample) {
-	kinds := map[string]string{
-		"k10temp": "cpu", "zenpower": "cpu", "coretemp": "cpu", "cpu_thermal": "cpu",
-		"amdgpu": "gpu", "nouveau": "gpu", "i915": "gpu", "xe": "gpu", "nvme": "disk", "drivetemp": "disk",
-	}
+// sensors tells the hottest of each kind, and what the graphics cards draw.
+// gpu and watts are what the cards told already, or -1.
+func (h *Hardware) sensors(dst *collect.Sample, gpu, watts float64) {
+	hottest := map[string]float64{"cpu": -1, "gpu": gpu, "disk": -1}
 	chips, err := filepath.Glob(h.Sys + "/hwmon/hwmon*")
 	if err != nil {
 		return
 	}
-	hottest := map[string]uint64{}
+	seen := map[string]counter{}
 	for _, c := range chips {
 		kind := kinds[word1(c+"/name")]
 		if kind == "" || asleep(c+"/device") {
 			continue
 		}
-		if v, ok := count(c + "/temp1_input"); ok {
-			hottest[kind] = max(hottest[kind], v)
+		hottest[kind] = max(hottest[kind], degrees(c))
+		if kind != "gpu" {
+			continue
 		}
-		if v, ok := count(c + "/power1_average"); ok && kind == "gpu" {
-			dst.Add("gpu.power", "W", float64(v)/1e6)
+		if w := h.draws(c, dst.Time, seen); w >= 0 {
+			watts = max(watts, 0) + w
 		}
+	}
+	h.cards.energy = seen
+	if watts >= 0 {
+		dst.Add("gpu.power", "W", watts)
 	}
 	for _, kind := range []string{"cpu", "gpu", "disk"} {
-		if v, ok := hottest[kind]; ok {
-			dst.Add("temp."+kind, "C", float64(v)/1e3)
+		if hottest[kind] >= 0 {
+			dst.Add("temp."+kind, "C", hottest[kind])
 		}
 	}
+}
+
+// degrees reads a chip's temperature, or -1. Intel's xe begins at the second.
+func degrees(chip string) float64 {
+	for _, name := range []string{"/temp1_input", "/temp2_input"} {
+		if v, ok := count(chip + name); ok {
+			return float64(v) / 1e3
+		}
+	}
+	return -1
 }
 
 func asleep(device string) bool {

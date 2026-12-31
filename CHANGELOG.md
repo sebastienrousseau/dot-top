@@ -18,9 +18,11 @@ the dot family version.
   you chose is not touched.
 - Each agent's line shows what it takes with all that it started, or n/a
   where two sessions of a tool share a folder.
-- One line for the hardware, on Linux: temperatures, the graphics card
-  (amdgpu), power, and how long programs waited for the processor, the disk
-  or memory. What a computer does not tell is left out.
+- One line for the hardware. On Linux: temperatures, the graphics card (AMD,
+  Intel and NVIDIA), power, and how long programs waited for the processor,
+  the disk or memory. On macOS: the graphics card. What a computer does not tell is left out, and a card
+  that sleeps is not woken. Intel and NVIDIA are tested on recorded values
+  only, not on a card.
 - `a`, or `--view agents`, shows the agents alone, each with the tokens of
   its last request, how much of its prompts the cache served, and why the
   cache was last missed: another model, a compaction, a pause that was too

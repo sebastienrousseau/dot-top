@@ -18,7 +18,7 @@ const Apart = 1100 * time.Millisecond
 // Collectors returns what can be measured on macOS.
 func Collectors() []collect.Collector {
 	return []collect.Collector{
-		new(mac.CPU), new(mac.Memory), new(mac.Disk), new(mac.Network),
+		new(mac.CPU), new(mac.Memory), new(mac.Disk), new(mac.Network), new(mac.Graphics),
 		&mac.Processes{Folders: agentTools},
 	}
 }

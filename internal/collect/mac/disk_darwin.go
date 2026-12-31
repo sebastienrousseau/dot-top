@@ -27,7 +27,8 @@ type registry struct {
 	number     func(number uintptr, kind int64, out *int64) bool
 	free       func(object uintptr)
 
-	statistics, read, written uintptr
+	statistics, read, written       uintptr
+	performance, utilization, inUse uintptr
 }
 
 var devices = sync.OnceValues(func() (*registry, error) {
@@ -53,8 +54,30 @@ var devices = sync.OnceValues(func() (*registry, error) {
 	r.statistics = r.makeString(0, "Statistics", utf8)
 	r.read = r.makeString(0, "Bytes (Read)", utf8)
 	r.written = r.makeString(0, "Bytes (Write)", utf8)
+	r.performance = r.makeString(0, "PerformanceStatistics", utf8)
+	r.utilization = r.makeString(0, "Device Utilization %", utf8)
+	r.inUse = r.makeString(0, "In use system memory", utf8)
 	return r, nil
 })
+
+// each calls do with the dictionary under the key, for every device of the
+// class that has one.
+func (r *registry) each(class string, key uintptr, do func(dictionary uintptr)) error {
+	var found uint32
+	// It takes the dictionary that matching made: there is nothing to free.
+	if code := r.services(0, r.matching(class), &found); code != 0 {
+		return failed("IOServiceGetMatchingServices", code)
+	}
+	defer r.release(found)
+	for device := r.next(found); device != 0; device = r.next(found) {
+		if d := r.property(device, key, 0, 0); d != 0 {
+			do(d)
+			r.free(d)
+		}
+		r.release(device)
+	}
+	return nil
+}
 
 // Disk collects the bytes read from and written to all disks. What goes to
 // a mounted disk image counts for it and for the disk it is on.
@@ -78,20 +101,13 @@ func (d *Disk) Collect(_ context.Context, dst *collect.Sample) error {
 	if err != nil {
 		return err
 	}
-	var disks uint32
-	// It takes the dictionary that matching made: there is nothing to free.
-	if code := r.services(0, r.matching("IOBlockStorageDriver"), &disks); code != 0 {
-		return failed("IOServiceGetMatchingServices", code)
-	}
-	defer r.release(disks)
 	var read, written uint64
-	for disk := r.next(disks); disk != 0; disk = r.next(disks) {
-		if s := r.property(disk, r.statistics, 0, 0); s != 0 {
-			read += r.count(s, r.read)
-			written += r.count(s, r.written)
-			r.free(s)
-		}
-		r.release(disk)
+	err = r.each("IOBlockStorageDriver", r.statistics, func(s uintptr) {
+		read += r.count(s, r.read)
+		written += r.count(s, r.written)
+	})
+	if err != nil {
+		return err
 	}
 	d.flow.Add(dst, "disk.read", "disk.write", read, written)
 	return nil

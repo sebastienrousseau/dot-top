@@ -17,7 +17,7 @@ PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
 DESTDIR ?=
 
-.PHONY: all test lint build bench fmt-check vet install uninstall repro
+.PHONY: all test lint build bench budget fmt-check vet install uninstall repro
 
 all: lint test build
 
@@ -50,6 +50,10 @@ repro:
 	go build -trimpath -ldflags '$(LDFLAGS)' -o bin/repro-b ./cmd/dot-top
 	cmp bin/repro-a bin/repro-b
 	@echo "reproducible: $$(shasum -a 256 bin/repro-a | cut -d' ' -f1)"
+
+# The live view stays within 1% of a core and 20 MiB, on Linux.
+budget:
+	DOT_TOP_BUDGET=1 go test -count=1 -run '^TestBudget$$' -v ./cmd/dot-top
 
 bench:
 	go test -run '^$$' -bench . -benchmem ./...

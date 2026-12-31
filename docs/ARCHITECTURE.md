@@ -18,11 +18,14 @@ collect ──► store ──► derive ──► ui
 - **store** (`internal/store`): fixed-capacity ring buffers of timestamped
   samples. `Push` allocates nothing, so memory is bounded by configuration,
   not uptime.
-- **derive** (not built): turns counters into rates and attributes
+- **derive** (not built as a stage): each collector turns its own counters
+  into rates; still to come is what attributes
   processes to agent sessions.
 - **ui** (`internal/ui`): renders. `internal/ui/graph` draws braille graphs
   from cached columns, so a new sample recomputes one column and a frame
-  allocates nothing. The Bubble Tea v2 TUI is not built yet.
+  allocates nothing. `internal/ui/screen` is the
+  live view: a `Model` that takes readings and keys, and gives lines of text.
+  `internal/term` draws only the lines that changed, and reads the keys.
 
 `cmd/dot-top` wires the stages and owns flags, output and exit codes.
 

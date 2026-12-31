@@ -16,11 +16,10 @@
   <a href="https://scorecard.dev/viewer/?uri=github.com/sebastienrousseau/dot-top"><img src="https://api.scorecard.dev/projects/github.com/sebastienrousseau/dot-top/badge" alt="OpenSSF Scorecard" height="28" /></a>
 </p>
 
-> **Foundation stage: collectors and UI not built yet.** This repository
-> holds the measurement scheduler, sample store, graph renderer and CLI
-> skeleton, and ships signed releases in lockstep with the dot family.
-> There are no collectors and no interactive UI yet; `dot-top --once --json`
-> prints an empty, honest snapshot.
+> **First stage: the live view, on Linux.** `dot-top` shows processor,
+> memory, disks, network, processes and the sessions of AI tools with their
+> state. On macOS and Windows it measures nothing yet and says so. It ships
+> signed releases in lockstep with the dot family.
 
 ---
 
@@ -130,15 +129,17 @@ repository). Every family repository ships at the same family version.
 | Scheduling | One goroutine per collector; overruns skip ticks | built |
 | Rendering | Braille graph (2x4 dots per cell) and block fallback, zero allocations per frame | built |
 | CLI | `--help`, `--version`, `--verbose`, `--once --json`, family exit codes | built |
-| Collectors | CPU, memory, disk, network, processes | not started |
-| Agent attribution | Claude Code and Codex sessions | not started |
-| Interactive UI | Bubble Tea v2 TUI | not started |
+| Collectors | CPU, memory, disk, network, processes | built on Linux; macOS not started |
+| Agents | The state of each session, from the hooks of `dot cli hook` | built |
+| Agent attribution | Which processes belong to which session | not started |
+| Live view | A quarter to a whole screen; sort, find, pause; at most 1% of a core and 20 MiB (`make budget`) | built |
 
 ---
 
 ## When not to use dot-top
 
-- Today, for anything: it measures nothing yet. Use btop, htop or atop.
+- On macOS and Windows: it measures nothing there yet. Use btop or htop.
+- To end or renice a process: not built yet.
 - For fleet or remote monitoring: dot-top reads the local host only and
   makes no network connections.
 - For alerting or long-term retention: it keeps a short in-memory history.

@@ -28,6 +28,7 @@ archives:
     files:
       - LICENSE-APACHE
       - LICENSE-MIT
+      - THIRD-PARTY-LICENSES.txt
       - README.md
       - CHANGELOG.md
 

@@ -6,6 +6,22 @@ All notable changes are recorded here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). dot-top ships at
 the dot family version.
 
+## [Unreleased]
+
+### Added
+
+- `dot-top` shows a live view on Linux: processor, memory, disks, network,
+  the sessions of AI tools with their state, and the processes. It fits a
+  quarter of a screen and fills a whole one. Keys: `?`.
+- `dot-top --once` prints what it measured, and with `--json` the same as
+  `top/snapshot.v1`.
+- `make budget` proves on the real program that the live view stays within
+  1% of a core and 20 MiB with 600 processes. CI runs it.
+
+### Changed
+
+- Without a terminal `dot-top` exits 64 and names `--once`.
+
 ## [0.2.582] - 2026-12-31
 
 Shipped in lockstep with `dotfiles` `v0.2.582` (ADR-021). No code changes.

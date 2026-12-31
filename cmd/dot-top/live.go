@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+// Copyright (c) 2026 Sebastien Rousseau
+
+package main
+
+import (
+	"context"
+	"io"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	"golang.org/x/term"
+
+	"github.com/sebastienrousseau/dot-top/internal/collect"
+	"github.com/sebastienrousseau/dot-top/internal/host"
+	painter "github.com/sebastienrousseau/dot-top/internal/term"
+	"github.com/sebastienrousseau/dot-top/internal/ui/screen"
+)
+
+// together is how long the screen waits after a reading for the others of the
+// same second, to draw them all at once.
+const together = 60 * time.Millisecond
+
+// live shows the screen until a key or a signal ends it.
+func live(stdout, stderr io.Writer) int {
+	out, isFile := stdout.(*os.File)
+	if !isFile || !term.IsTerminal(int(out.Fd())) || !term.IsTerminal(int(os.Stdin.Fd())) { // #nosec G115 -- a descriptor is small
+		logf(stderr, "dot-top: the live view needs a terminal; try 'dot-top --once'\n")
+		return exitUsage
+	}
+	before, err := term.MakeRaw(int(os.Stdin.Fd())) // #nosec G115 -- as above
+	if err != nil {
+		logf(stderr, "dot-top: %v\n", err)
+		return exitFailed
+	}
+	p := painter.NewPainter(out)
+	restore := func() {
+		_ = p.Stop() // the terminal is gone when this fails
+		_ = term.Restore(int(os.Stdin.Fd()), before)
+	}
+	defer restore()
+	if err := p.Start(); err != nil {
+		return exitFailed
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+	size := func() (int, int) {
+		w, h, err := term.GetSize(int(out.Fd())) // #nosec G115 -- as above
+		if err != nil {
+			return 80, 24
+		}
+		return w, h
+	}
+	v := &view{model: screen.New(os.Getenv("NO_COLOR") == ""), painter: p, size: size}
+	if err := v.run(ctx, os.Stdin); err != nil {
+		restore()
+		logf(stderr, "dot-top: %v\n", err)
+		return exitFailed
+	}
+	return exitOK
+}
+
+// view joins the model with what feeds it.
+type view struct {
+	model   *screen.Model
+	painter *painter.Painter
+	size    func() (width, height int)
+}
+
+func (v *view) run(ctx context.Context, in io.Reader) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	results := make(chan collect.Result, 8)
+	keys := make(chan string, 8)
+	agents := make(chan []screen.Agent, 1)
+	s, err := collect.NewScheduler(results, host.Collectors()...)
+	if err != nil {
+		return err
+	}
+	go s.Run(ctx)
+	go readKeys(ctx, in, keys)
+	go watchAgents(ctx, agents)
+	return v.loop(ctx, results, agents, keys)
+}
+
+// loop is the only one that touches the model and the screen.
+func (v *view) loop(ctx context.Context, results <-chan collect.Result, agents <-chan []screen.Agent, keys <-chan string) error {
+	resized := make(chan os.Signal, 1)
+	notifyResize(resized)
+	v.model.Resize(v.size())
+	draw := time.NewTimer(0)
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case r := <-results:
+			v.model.Take(r)
+			draw.Reset(together)
+		case a := <-agents:
+			v.model.SetAgents(a)
+			draw.Reset(together)
+		case k, open := <-keys:
+			if !v.key(k, open) {
+				return nil
+			}
+			draw.Reset(0)
+		case <-resized:
+			v.model.Resize(v.size())
+			v.painter.Forget()
+			draw.Reset(0)
+		case <-draw.C:
+			if err := v.painter.Draw(v.model.View()); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+// key returns false when the live view is to end: by a key, or because the
+// terminal closed.
+func (v *view) key(k string, open bool) bool { return open && v.model.Key(k) }
+
+// readKeys sends what is typed, until the terminal closes.
+func readKeys(ctx context.Context, in io.Reader, keys chan<- string) {
+	defer close(keys)
+	buf := make([]byte, 256)
+	for {
+		n, err := in.Read(buf)
+		for _, k := range painter.Keys(buf[:n]) {
+			select {
+			case keys <- k:
+			case <-ctx.Done():
+				return
+			}
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+// watchAgents reads the agents' reports every other second.
+func watchAgents(ctx context.Context, out chan<- []screen.Agent) {
+	state, home := os.Getenv("XDG_STATE_HOME"), os.Getenv("HOME")
+	if state == "" {
+		state = filepath.Join(home, ".local", "state")
+	}
+	tick := time.NewTicker(2 * time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case out <- agentsOf(host.Sessions(ctx, state, time.Now()), home):
+		case <-ctx.Done():
+			return
+		}
+		select {
+		case <-tick.C:
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+// agentsOf puts those that wait for a person first, then the latest.
+func agentsOf(sessions []host.Session, home string) []screen.Agent {
+	rank := map[string]int{"blocked": 0, "error": 1, "running": 2}
+	order := func(state string) int {
+		if n, ok := rank[state]; ok {
+			return n
+		}
+		return len(rank)
+	}
+	slices.SortFunc(sessions, func(a, b host.Session) int {
+		if d := order(a.State) - order(b.State); d != 0 {
+			return d
+		}
+		return b.Time.Compare(a.Time)
+	})
+	out := make([]screen.Agent, 0, len(sessions))
+	for _, s := range sessions {
+		folder := s.Cwd
+		if home != "" && (folder == home || strings.HasPrefix(folder, home+"/")) {
+			folder = "~" + folder[len(home):]
+		}
+		out = append(out, screen.Agent{Tool: s.Agent, State: s.State, Folder: folder, Since: s.Time})
+	}
+	return out
+}

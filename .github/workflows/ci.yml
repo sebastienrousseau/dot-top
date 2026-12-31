@@ -46,6 +46,11 @@ jobs:
       - name: go test -race
         run: go test -race ./...
 
+      # 1% of a core and 20 MiB, for a 200x60 window and 600 processes.
+      - name: budget of the live view
+        if: runner.os == 'Linux'
+        run: make budget
+
       - name: build (CGO_ENABLED=0)
         env:
           CGO_ENABLED: "0"

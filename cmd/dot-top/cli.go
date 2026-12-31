@@ -4,13 +4,16 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/sebastienrousseau/dot-top/internal/collect"
+	"github.com/sebastienrousseau/dot-top/internal/host"
 )
 
 // Exit codes from the dot family contract (ADR-020, N10).
@@ -27,7 +30,7 @@ const snapshotSchema = "top/snapshot.v1"
 const usage = `Usage: dot-top [options] [command]
 
 What the machine and its agents are doing.
-Pre-release: no collectors or TUI are built yet.
+Without a command it shows a live view; ? there lists the keys.
 
 Commands:
   measure          Sample once and print the result (same as --once)
@@ -73,8 +76,8 @@ func parseArgs(args []string) (options, error) {
 	return o, nil
 }
 
-// snapshot is the --json document. Collectors is empty until collectors
-// exist; nothing unmeasured is ever filled in.
+// snapshot is the --json document. Collectors is empty where the system has
+// none yet; nothing unmeasured is ever filled in.
 type snapshot struct {
 	Schema     string              `json:"schema"`
 	Version    string              `json:"version"`
@@ -112,8 +115,7 @@ func dispatch(o options, stdout, stderr io.Writer) int {
 			logf(stderr, "dot-top: --json needs --once or the measure command\n")
 			return exitUsage
 		}
-		logf(stderr, "dot-top: interactive mode not built yet; try 'dot-top --once --json'\n")
-		return exitOK
+		return live(stdout, stderr)
 	case "measure":
 		return measure(o, stdout, stderr)
 	case "report", "report show":
@@ -125,13 +127,20 @@ func dispatch(o options, stdout, stderr io.Writer) int {
 	}
 }
 
+// apart is the time between the two readings that a rate needs.
+const apart = 250 * time.Millisecond
+
 func measure(o options, stdout, stderr io.Writer) int {
-	snap := snapshot{Schema: snapshotSchema, Version: version, Collectors: []collectorSnapshot{}}
+	snap, err := sampled(context.Background(), host.Collectors(), apart)
+	if err != nil {
+		logf(stderr, "dot-top: %v\n", err)
+		return exitFailed
+	}
 	if o.verbose {
 		logf(stderr, "dot-top: %d collectors registered\n", len(snap.Collectors))
 	}
 	if !o.json {
-		return write(stdout, stderr, "no collectors built yet; nothing measured\n")
+		return write(stdout, stderr, text(snap))
 	}
 	enc := json.NewEncoder(stdout)
 	if err := enc.Encode(snap); err != nil {
@@ -139,6 +148,47 @@ func measure(o options, stdout, stderr io.Writer) int {
 		return exitFailed
 	}
 	return exitOK
+}
+
+// sampled reads each collector twice. The processes are counted, not listed:
+// top/snapshot.v1 has metrics only.
+func sampled(ctx context.Context, cs []collect.Collector, wait time.Duration) (snapshot, error) {
+	snap := snapshot{Schema: snapshotSchema, Version: version, Collectors: []collectorSnapshot{}}
+	samples := make([]collect.Sample, len(cs))
+	for round := range 2 {
+		if round > 0 {
+			time.Sleep(wait)
+		}
+		for i, c := range cs {
+			samples[i].Reset()
+			if err := c.Collect(ctx, &samples[i]); err != nil {
+				return snap, fmt.Errorf("%s: %w", c.Name(), err)
+			}
+		}
+	}
+	for i, c := range cs {
+		if n := len(samples[i].Processes); n > 0 {
+			samples[i].Add("proc.count", "", float64(n))
+		}
+		snap.Collectors = append(snap.Collectors, collectorSnapshot{
+			Name: c.Name(), Caps: c.Caps(), Metrics: append([]collect.Metric{}, samples[i].Metrics...),
+		})
+	}
+	return snap, nil
+}
+
+// text is the snapshot for a person: a metric on each line.
+func text(s snapshot) string {
+	if len(s.Collectors) == 0 {
+		return "nothing can be measured on this system yet\n"
+	}
+	var b strings.Builder
+	for _, c := range s.Collectors {
+		for _, m := range c.Metrics {
+			fmt.Fprintf(&b, "%-14s %14.1f %s\n", m.Name, m.Value, m.Unit)
+		}
+	}
+	return b.String()
 }
 
 // logf writes a diagnostic to stderr. A failed diagnostic write has nowhere

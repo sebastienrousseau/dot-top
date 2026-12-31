@@ -123,6 +123,27 @@ func Days(folder string) ([]string, error) {
 	return days, err
 }
 
+// Size is how much one day has recorded.
+type Size struct {
+	Day   string
+	Bytes int64
+}
+
+// Sizes lists the days that a folder has recordings of, the oldest first.
+func Sizes(folder string) ([]Size, error) {
+	days, err := Days(folder)
+	out := make([]Size, 0, len(days))
+	for _, d := range days {
+		info, gone := os.Stat(filepath.Join(folder, d+ending))
+		if gone != nil {
+			err = errors.Join(err, gone)
+			continue
+		}
+		out = append(out, Size{d, info.Size()})
+	}
+	return out, err
+}
+
 // Read calls each with the records of the last days, up to and with now's.
 func Read(folder string, now time.Time, days int, each func(Record)) (lost int, err error) {
 	all, err := Days(folder)

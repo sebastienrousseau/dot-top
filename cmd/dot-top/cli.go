@@ -48,7 +48,8 @@ Options:
       --by NAME    For a report: by "agent" (the default), "model" or "project"
       --days N     For record show and report: the last N days, 1 (today) to 30
       --once       Sample once, print, and exit
-      --json       With --once, measure or report: print JSON
+      --json       With --once, measure, report, or record show (which
+                   days are recorded): print JSON
 `
 
 type options struct {

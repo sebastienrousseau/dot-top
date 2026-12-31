@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -68,6 +69,9 @@ func TestAMomentOfARecording(t *testing.T) {
 
 func TestReplayOfNothing(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	if code, out, _ := runCapture("record", "--json"); code != 0 || !strings.Contains(out, `"days":[]`) {
+		t.Errorf("%d %q", code, out)
+	}
 	if code, _, stderr := runCapture("record", "show"); code != exitFailed || !strings.Contains(stderr, "nothing recorded") {
 		t.Errorf("%d %q", code, stderr)
 	}
@@ -88,8 +92,21 @@ func TestAMonthIsThinnedOut(t *testing.T) {
 	if err := r.Close(); err != nil {
 		t.Fatal(err)
 	}
+	checkDays(t)
 	got, err := thinned(30)
 	if err != nil || len(got) != 3 || got[1].Time-got[0].Time != 30 {
 		t.Errorf("%d records, %v", len(got), err)
+	}
+}
+
+func checkDays(t *testing.T) {
+	t.Helper()
+	var doc recordedDocument
+	code, out, stderr := runCapture("record", "show", "--json")
+	if err := json.Unmarshal([]byte(out), &doc); err != nil || code != 0 {
+		t.Fatalf("%d %q %q: %v", code, out, stderr, err)
+	}
+	if n := len(doc.Days); doc.Schema != "top/record.v1" || n < 1 || n > 2 || doc.Days[0].Bytes == 0 { // 2: midnight
+		t.Errorf("%+v", doc)
 	}
 }

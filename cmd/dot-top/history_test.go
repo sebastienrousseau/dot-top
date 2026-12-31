@@ -34,9 +34,9 @@ func oneSession(t *testing.T) {
 	}
 }
 
-// recorded looks every second for a moment, and meanwhile tries a second
+// recordForAMoment looks every second for a moment, and meanwhile tries a second
 // recorder.
-func recorded(t *testing.T) {
+func recordForAMoment(t *testing.T) {
 	t.Helper()
 	before := every
 	every = time.Second
@@ -67,7 +67,7 @@ func TestRecordThenReport(t *testing.T) {
 	if _, out, _ := runCapture("report"); !strings.Contains(out, "nothing recorded") {
 		t.Errorf("before: %q", out)
 	}
-	recorded(t)
+	recordForAMoment(t)
 	// Two days, should midnight pass while this runs.
 	code, out, stderr := runCapture("report", "--by", "project", "--days", "2", "--json")
 	var doc reportDocument

@@ -31,7 +31,8 @@ the dot family version.
   tells from it how long each agent, or each project or model (`--by`), ran,
   waited for you, and what it took. Damage to a recording costs one minute.
 - `dot-top record show` goes through the recordings on the same screen: left and
-  right a minute, up and down an hour. `--days` takes in earlier days.
+  right a minute, up and down an hour. `--days` takes in earlier days. With `--json`
+  it lists the days that are recorded.
 - The first line of the live view tells what needs you: an agent that waits,
   a budget of your AI policy that is spent or nearly, full memory, heat. Your
   own limits go into `~/.config/dot/top/limits`; a fault in that file is named

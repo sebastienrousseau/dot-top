@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -23,6 +24,9 @@ const behind = 256
 
 // replay shows the recordings on the same screen, moved by keys.
 func replay(o options, stdout, stderr io.Writer) int {
+	if o.json {
+		return recorded(stdout, stderr)
+	}
 	records, err := thinned(o.days)
 	if err != nil {
 		logf(stderr, "dot-top: %v\n", err)
@@ -40,6 +44,36 @@ func replay(o options, stdout, stderr io.Writer) int {
 		r := &player{records: records, at: len(records) - 1, colour: os.Getenv("NO_COLOR") == ""}
 		return r.loop(ctx, p, size, keys)
 	})
+}
+
+// recordedDocument is what record show --json prints.
+type recordedDocument struct {
+	Schema  string        `json:"schema"`
+	Version string        `json:"version"`
+	Folder  string        `json:"folder"`
+	Days    []recordedDay `json:"days"`
+}
+
+type recordedDay struct {
+	Day   string `json:"day"`
+	Bytes int64  `json:"bytes"`
+}
+
+// recorded lists the days that have a recording, the oldest first.
+func recorded(stdout, stderr io.Writer) int {
+	doc := recordedDocument{Schema: "top/record.v1", Version: version, Folder: recordings(), Days: []recordedDay{}}
+	sizes, err := record.Sizes(doc.Folder)
+	for _, d := range sizes {
+		doc.Days = append(doc.Days, recordedDay(d))
+	}
+	if err == nil {
+		err = json.NewEncoder(stdout).Encode(doc)
+	}
+	if err != nil {
+		logf(stderr, "dot-top: %v\n", err)
+		return exitFailed
+	}
+	return exitOK
 }
 
 // thinned reads the last days. Of two days it keeps every second record, and

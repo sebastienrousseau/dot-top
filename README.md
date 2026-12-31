@@ -142,7 +142,7 @@ repository). Every family repository ships at the same family version.
 | Scheduling | One goroutine per collector; overruns skip ticks | built |
 | Rendering | Braille graph (2x4 dots per cell) and block fallback, zero allocations per frame | built |
 | CLI | `--help`, `--version`, `--verbose`, `--once --json`, family exit codes | built |
-| Collectors | CPU, memory, disk, network, processes | built on Linux and macOS; on macOS each core on its own is not |
+| Collectors | CPU, memory, disk, network, processes | built on Linux and macOS |
 | Agents | The state of each session, from the hooks of `dot cli hook` | built |
 | Agent attribution | Processor and memory of each session, with all that it started | built on Linux and macOS |
 | History | `dot-top record start`, then `dot-top report --by agent`, `model` or `project`, `--days`, `--json` | built on Linux and macOS |

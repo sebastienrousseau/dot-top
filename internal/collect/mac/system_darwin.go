@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"strconv"
 	"strings"
 	"time"
 	"unsafe"
@@ -17,7 +18,27 @@ import (
 )
 
 // CPU collects how busy the processor is, and the load.
-type CPU struct{ last [4]uint32 }
+type CPU struct {
+	last  ticks
+	cores []ticks
+}
+
+// ticks counts the time of a processor: user, system, idle, nice.
+type ticks [4]uint32
+
+// since is the busy share of the time since an earlier count, in percent.
+// The difference is right also when a counter began again.
+func (now ticks) since(last ticks) (busy float64, ok bool) {
+	const idle = 2
+	var all uint32
+	for i := range now {
+		all += now[i] - last[i]
+	}
+	if last == (ticks{}) || all == 0 {
+		return 0, false
+	}
+	return 100 * float64(all-(now[idle]-last[idle])) / float64(all), true
+}
 
 // Name implements collect.Collector.
 func (*CPU) Name() string { return "cpu" }
@@ -28,8 +49,7 @@ func (*CPU) Interval() time.Duration { return time.Second }
 // Caps implements collect.Collector.
 func (*CPU) Caps() collect.Capabilities {
 	return collect.Capabilities{
-		{Metric: "cpu.total", Supported: true}, {Metric: "load.1", Supported: true},
-		{Metric: "cpu.core", Reason: "not built for macOS yet"},
+		{Metric: "cpu.total", Supported: true}, {Metric: "cpu.core", Supported: true}, {Metric: "load.1", Supported: true},
 	}
 }
 
@@ -40,28 +60,46 @@ func (c *CPU) Collect(_ context.Context, dst *collect.Sample) error {
 	if err != nil {
 		return err
 	}
-	const cpuLoad, idle = 3, 2 // HOST_CPU_LOAD_INFO: user, system, idle, nice
-	var now [4]uint32
+	const cpuLoad = 3 // HOST_CPU_LOAD_INFO
+	var now ticks
 	count := uint32(len(now))
 	if code := l.statistics(l.host, cpuLoad, unsafe.Pointer(&now), &count); code != 0 { // #nosec G103 -- count is its size
 		return failed("host_statistics", code)
 	}
-	var busy, all uint32
-	for i := range now {
-		d := now[i] - c.last[i] // right also when a counter began again
-		all += d
-		if i != idle {
-			busy += d
-		}
-	}
-	if c.last != [4]uint32{} && all > 0 {
-		dst.Add("cpu.total", "%", 100*float64(busy)/float64(all))
+	if busy, ok := now.since(c.last); ok {
+		dst.Add("cpu.total", "%", busy)
 	}
 	c.last = now
+	if err := c.eachCore(l, dst); err != nil {
+		return err
+	}
 	var load float64
 	if l.loadavg(&load, 1) == 1 {
 		dst.Add("load.1", "", load)
 	}
+	return nil
+}
+
+// eachCore adds how busy each core is. The kernel puts the list into memory
+// of its own, which goes back to it.
+func (c *CPU) eachCore(l *library, dst *collect.Sample) error {
+	const cpuLoad = 2 // PROCESSOR_CPU_LOAD_INFO
+	var cores, count uint32
+	var info unsafe.Pointer
+	if code := l.processors(l.host, cpuLoad, &cores, &info, &count); code != 0 {
+		return failed("host_processor_info", code)
+	}
+	defer l.deallocate(l.task, info, uint64(count)*4)
+	list := unsafe.Slice((*ticks)(info), count/4) // #nosec G103 -- the kernel says how long it is
+	if len(c.cores) != len(list) {
+		c.cores = make([]ticks, len(list))
+	}
+	for i, now := range list {
+		if busy, ok := now.since(c.cores[i]); ok {
+			dst.Add("cpu.core."+strconv.Itoa(i), "%", busy)
+		}
+	}
+	copy(c.cores, list)
 	return nil
 }
 

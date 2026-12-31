@@ -179,14 +179,19 @@ func readKeys(ctx context.Context, in io.Reader, keys chan<- string) {
 	}
 }
 
+// folderOr is a tool's folder of settings: where a variable says, or in the
+// home folder.
+func folderOr(variable, name string) string {
+	if f := os.Getenv(variable); f != "" {
+		return f
+	}
+	return filepath.Join(os.Getenv("HOME"), name)
+}
+
 // watchAgents reads the agents' reports every other second.
 func watchAgents(ctx context.Context, out chan<- []screen.Agent) {
 	state, home := stateFolder(), os.Getenv("HOME")
-	settings := os.Getenv("CLAUDE_CONFIG_DIR")
-	if settings == "" {
-		settings = filepath.Join(home, ".claude")
-	}
-	caches := &host.Caches{Projects: filepath.Join(settings, "projects")}
+	caches := &host.Caches{Claude: folderOr("CLAUDE_CONFIG_DIR", ".claude"), Codex: folderOr("CODEX_HOME", ".codex")}
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
 	for {

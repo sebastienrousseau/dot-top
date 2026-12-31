@@ -134,7 +134,7 @@ repository). Every family repository ships at the same family version.
 | Agent attribution | Processor and memory of each session, with all that it started | built on Linux and macOS |
 | History | `dot-top record`, then `dot-top report --by agent` or `project`, `--days`, `--json` | built on Linux and macOS |
 | Hardware | Temperatures, graphics card (amdgpu), power, waiting (PSI) | built on Linux; other cards and macOS are not |
-| Prompt cache | Tokens, hit rate and the last miss with its reason (`--view agents`) | built for Claude Code |
+| Prompt cache | Tokens, hit rate and the last miss with its reason (`--view agents`) | built for Claude Code and Codex |
 | Control | End, suspend, resume or slow a process; never one that reused its PID | built on Linux and macOS |
 | Live view | A quarter to a whole screen; sort, find, pause; at most 1% of a core and 20 MiB (`make budget`) | built |
 

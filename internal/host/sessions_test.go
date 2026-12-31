@@ -47,7 +47,8 @@ func TestSessionsThatAreOverAreLeftOut(t *testing.T) {
 }
 
 func TestCachesAreFoundByTheSession(t *testing.T) {
-	projects := t.TempDir()
+	claude, codex := t.TempDir(), t.TempDir()
+	projects := filepath.Join(claude, "projects")
 	const session = "1234abcd-0000"
 	line := `{"type":"assistant","timestamp":"2026-12-31T10:00:00Z","message":{"id":"m","usage":{"input_tokens":1,"cache_read_input_tokens":3}}}` + "\n"
 	if err := os.MkdirAll(filepath.Join(projects, "-x"), 0o750); err != nil {
@@ -56,11 +57,19 @@ func TestCachesAreFoundByTheSession(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(projects, "-x", session+".jsonl"), []byte(line), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	c := &Caches{Projects: projects}
-	asked := []Session{{Agent: "claude", ID: session}, {Agent: "codex", ID: session}, {Agent: "claude", ID: "../*"}, {Agent: "claude", ID: "no-such-session"}}
+	rollouts := filepath.Join(codex, "sessions", "2026", "12", "31")
+	if err := os.MkdirAll(rollouts, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	line = `{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":9},"last_token_usage":{"input_tokens":8,"cached_input_tokens":2}}}}` + "\n"
+	if err := os.WriteFile(filepath.Join(rollouts, "rollout-2026-12-31T10-00-00-abcd-1234.jsonl"), []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c := &Caches{Claude: claude, Codex: codex}
+	asked := []Session{{Agent: "claude", ID: session}, {Agent: "codex", ID: session}, {Agent: "claude", ID: "../*"}, {Agent: "claude", ID: "no-such-session"}, {Agent: "codex", ID: "abcd-1234"}}
 	for range 2 {
 		got := c.Of(asked)
-		if len(got) != 1 || got[session].Context != 4 || got[session].Hit != 75 {
+		if len(got) != 2 || got[session].Hit != 75 || got["abcd-1234"].Hit != 25 {
 			t.Errorf("%+v", got)
 		}
 	}

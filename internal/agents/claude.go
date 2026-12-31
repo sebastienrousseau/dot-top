@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 // Copyright (c) 2026 Sebastien Rousseau
 
-// Package agents reads how well a session of Claude Code uses its prompt
-// cache. It takes only numbers, names of models and times from a transcript:
+// Package agents reads how well a session of Claude Code or Codex uses
+// its prompt cache. It takes only numbers, names of models and times from a transcript:
 // no prompt, answer or file is decoded.
 package agents
 
@@ -43,10 +43,13 @@ type request struct {
 
 // Transcript follows one file. The zero value with a Path is ready.
 type Transcript struct {
-	Path string
+	Path  string
+	Codex bool // written by Codex, not by Claude Code
 
 	offset    int64
 	seen      string // the last message: one is written in several lines
+	model     string // Codex: of the requests that follow
+	total     int    // Codex: tokens so far, which tells a request from a repeat
 	compacted bool
 	last      []request
 	miss      string
@@ -101,7 +104,7 @@ func (t *Transcript) Update() (h Health, ok bool, err error) {
 // of a line. A file that became shorter is another one.
 func (t *Transcript) begin(size int64) (partial bool) {
 	if size < t.offset {
-		*t = Transcript{Path: t.Path}
+		*t = Transcript{Path: t.Path, Codex: t.Codex}
 	}
 	if t.offset == 0 && size > first {
 		t.offset = size - first
@@ -129,7 +132,11 @@ func (t *Transcript) read(r *bufio.Reader, partial bool) error {
 			return err
 		}
 		if !partial && int64(len(whole)) == size {
-			t.take(whole)
+			if t.Codex {
+				t.takeCodex(whole)
+			} else {
+				t.take(whole)
+			}
 		}
 		t.offset += size
 		whole, size, partial = whole[:0], 0, false

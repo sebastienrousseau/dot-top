@@ -24,7 +24,7 @@ the dot family version.
 - `a`, or `--view agents`, shows the agents alone, each with the tokens of
   its last request, how much of its prompts the cache served, and why the
   cache was last missed: another model, a compaction, a pause that was too
-  long, or a changed prompt. For Claude Code. Only numbers, times and names
+  long, or a changed prompt. For Claude Code and Codex. Only numbers, times and names
   of models are read from a transcript.
 - `dot-top record` keeps what it sees every ten seconds, for 30 days, in
   `~/.local/state/dot/top`; it runs only when you start it. `dot-top report`

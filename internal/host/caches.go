@@ -11,10 +11,11 @@ import (
 )
 
 // Caches follows the transcripts of the sessions, for the health of their
-// prompt caches. Projects is the folder where Claude Code keeps them.
+// prompt caches.
 type Caches struct {
-	Projects string
-	known    map[string]*agents.Transcript
+	Claude string // the folder of settings of Claude Code
+	Codex  string // and of Codex
+	known  map[string]*agents.Transcript
 }
 
 // id is what a session is called: nothing that could be a pattern or a path.
@@ -25,16 +26,12 @@ var id = regexp.MustCompile(`^[0-9A-Za-z-]{8,64}$`)
 func (c *Caches) Of(sessions []Session) map[string]agents.Health {
 	out, known := map[string]agents.Health{}, map[string]*agents.Transcript{}
 	for _, s := range sessions {
-		if s.Agent != "claude" || !id.MatchString(s.ID) {
-			continue
-		}
 		t := c.known[s.ID]
 		if t == nil {
-			found, err := filepath.Glob(filepath.Join(c.Projects, "*", s.ID+".jsonl"))
-			if err != nil || len(found) != 1 {
-				continue
-			}
-			t = &agents.Transcript{Path: found[0]}
+			t = c.find(s)
+		}
+		if t == nil {
+			continue
 		}
 		known[s.ID] = t
 		if h, ok, err := t.Update(); err == nil && ok {
@@ -43,4 +40,21 @@ func (c *Caches) Of(sessions []Session) map[string]agents.Health {
 	}
 	c.known = known
 	return out
+}
+
+// find looks for the one transcript of a session.
+func (c *Caches) find(s Session) *agents.Transcript {
+	patterns := map[string]string{
+		"claude": filepath.Join(c.Claude, "projects", "*", s.ID+".jsonl"),
+		"codex":  filepath.Join(c.Codex, "sessions", "*", "*", "*", "rollout-*-"+s.ID+".jsonl"),
+	}
+	pattern, ok := patterns[s.Agent]
+	if !ok || !id.MatchString(s.ID) {
+		return nil
+	}
+	found, err := filepath.Glob(pattern)
+	if err != nil || len(found) != 1 {
+		return nil
+	}
+	return &agents.Transcript{Path: found[0], Codex: s.Agent == "codex"}
 }

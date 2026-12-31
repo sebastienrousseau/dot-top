@@ -45,9 +45,10 @@ func (m *Model) branch(under map[int][]collect.Process, parent, depth int) {
 
 // use is what a session and all that it started take.
 type use struct {
-	cpu float64
-	rss uint64
-	ok  bool
+	runs bool
+	cpu  float64
+	rss  uint64
+	ok   bool
 }
 
 // place is where a program works.
@@ -60,13 +61,14 @@ type Use struct {
 	CPU    float64 // percent of a core
 	Memory uint64  // bytes
 	Known  bool
+	Runs   bool // its program runs in its folder: a tool that was killed reports no end
 }
 
 // Uses returns what each agent takes now.
 func (m *Model) Uses() []Use {
 	out := make([]Use, 0, len(m.agents))
 	for i, a := range m.agents {
-		out = append(out, Use{Agent: a, CPU: m.used[i].cpu, Memory: m.used[i].rss, Known: m.used[i].ok})
+		out = append(out, Use{Agent: a, CPU: m.used[i].cpu, Memory: m.used[i].rss, Known: m.used[i].ok, Runs: m.used[i].runs})
 	}
 	return out
 }
@@ -91,6 +93,7 @@ func (m *Model) uses() []use {
 	}
 	for i, a := range m.agents {
 		at := place{a.Tool, a.Path}
+		out[i].runs = len(roots[at]) > 0
 		if len(roots[at]) == 1 && sessions[at] == 1 {
 			out[i].ok = true
 			out[i].add(roots[at][0], under, 0)

@@ -25,7 +25,8 @@ func (m *Model) View() []string {
 	if m.help || len(m.detail) > 0 {
 		return m.page()
 	}
-	body := m.height - 1
+	alert := m.alertLine()
+	body := m.height - 1 - len(alert)
 	var lines []string
 	if m.width >= wide && !m.hidden[Processes] && !m.onlyProcesses() {
 		left := m.width * 2 / 5
@@ -40,7 +41,21 @@ func (m *Model) View() []string {
 	for len(lines) < body {
 		lines = append(lines, "")
 	}
-	return m.fitted(append(lines, m.footer()))
+	return m.fitted(append(append(alert, lines...), m.footer()))
+}
+
+// alertLine is the first line while something needs a person: what, and how
+// many more there are. A window of three lines has no room for it.
+func (m *Model) alertLine() []string {
+	if len(m.alerts) == 0 || m.height < 4 {
+		return nil
+	}
+	more := ""
+	if n := len(m.alerts) - 1; n > 0 {
+		more = fmt.Sprintf(" +%d", n)
+	}
+	text := fit("! "+clean(m.alerts[0]), max(m.width-len(more), 0))
+	return []string{m.paint(alarm, fit(text+more, m.width))}
 }
 
 // page is the help or the detail, alone on the screen.

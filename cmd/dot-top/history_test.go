@@ -8,6 +8,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,6 +24,7 @@ func oneSession(t *testing.T) {
 	t.Helper()
 	state := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	name := filepath.Join(state, "dot", "cli", "agents", "claude", "one.json")
 	if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
 		t.Fatal(err)
@@ -45,7 +47,11 @@ func recorded(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3500*time.Millisecond)
 	defer cancel()
-	if err := recordUntil(ctx, r); err != nil {
+	watch, err := newAlerts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := recordUntil(ctx, r, &teller{alerts: watch, stderr: io.Discard}); err != nil {
 		t.Fatal(err)
 	}
 	if code, _, stderr := runCapture("record"); code != exitFailed || !strings.Contains(stderr, "already") {

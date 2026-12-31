@@ -82,6 +82,7 @@ type Model struct {
 	told          string
 	detail        []string
 	agents        []Agent
+	alerts        []string
 	used          []use // by each agent
 	now           time.Time
 	order         sortKey
@@ -109,6 +110,13 @@ func (m *Model) SetAgents(a []Agent) {
 	if !m.paused {
 		m.agents = a
 		m.used = m.uses()
+	}
+}
+
+// SetAlerts replaces what needs a person now.
+func (m *Model) SetAlerts(a []string) {
+	if !m.paused {
+		m.alerts = a
 	}
 }
 

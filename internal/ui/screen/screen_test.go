@@ -107,6 +107,25 @@ func TestNoControlCharacterOfAProcessGetsOut(t *testing.T) {
 	has(t, text, "new?[31m?")
 }
 
+func TestAlertsAreFirstAndFit(t *testing.T) {
+	m := filled()
+	m.SetAlerts([]string{"claude dotfiles waits for you, 3m", "memory 97% full, 2m"})
+	m.Resize(40, 12)
+	if v := m.View(); v[0] != "! claude dotfiles waits for you, 3m +1" || len(v) != 12 {
+		t.Errorf("%d lines, the first: %q", len(v), v[0])
+	}
+	m.Resize(20, 4)
+	if v := m.View(); v[0] != "! claude dotfiles +1" {
+		t.Errorf("the count is kept in a small window: %q", v[0])
+	}
+	m.SetAlerts([]string{"\x1b[2Jname"})
+	has(t, shown(m), "! ?[2Jname")
+	m.SetAlerts(nil)
+	if v := m.View(); strings.Contains(v[0], "!") {
+		t.Errorf("without alerts: %q", v[0])
+	}
+}
+
 func order(m *Model) string {
 	names := make([]string, 0, len(m.shown))
 	for _, p := range m.shown {

@@ -18,6 +18,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/sebastienrousseau/dot-top/internal/agents"
+	"github.com/sebastienrousseau/dot-top/internal/alert"
 	"github.com/sebastienrousseau/dot-top/internal/collect"
 	"github.com/sebastienrousseau/dot-top/internal/control"
 	"github.com/sebastienrousseau/dot-top/internal/host"
@@ -35,6 +36,11 @@ func live(o options, stdout, stderr io.Writer) int {
 	if !isFile || !term.IsTerminal(int(out.Fd())) || !term.IsTerminal(int(os.Stdin.Fd())) { // #nosec G115 -- a descriptor is small
 		logf(stderr, "dot-top: the live view needs a terminal; try 'dot-top --once'\n")
 		return exitUsage
+	}
+	watch, err := newAlerts()
+	if err != nil {
+		logf(stderr, "dot-top: %v\n", err)
+		return exitFailed
 	}
 	before, err := term.MakeRaw(int(os.Stdin.Fd())) // #nosec G115 -- as above
 	if err != nil {
@@ -59,7 +65,7 @@ func live(o options, stdout, stderr io.Writer) int {
 		}
 		return w, h
 	}
-	v := &view{model: screen.New(os.Getenv("NO_COLOR") == ""), painter: p, size: size}
+	v := &view{model: screen.New(os.Getenv("NO_COLOR") == ""), painter: p, size: size, alerts: watch}
 	v.model.OnlyAgents(o.view == "agents")
 	if err := v.run(ctx, os.Stdin); err != nil {
 		restore()
@@ -74,6 +80,7 @@ type view struct {
 	model   *screen.Model
 	painter *painter.Painter
 	size    func() (width, height int)
+	alerts  *alerts
 }
 
 func (v *view) run(ctx context.Context, in io.Reader) error {
@@ -89,26 +96,39 @@ func (v *view) run(ctx context.Context, in io.Reader) error {
 	go s.Run(ctx)
 	go readKeys(ctx, in, keys)
 	go watchAgents(ctx, reports)
-	return v.loop(ctx, results, reports, keys)
+	spending := make(chan []alert.Alert, 1)
+	go watchSpending(ctx, spending)
+	return v.loop(ctx, feeds{results, reports, spending, keys})
+}
+
+// feeds are the channels that the loop reads.
+type feeds struct {
+	results  <-chan collect.Result
+	reports  <-chan []screen.Agent
+	spending <-chan []alert.Alert
+	keys     <-chan string
 }
 
 // loop is the only one that touches the model and the screen.
-func (v *view) loop(ctx context.Context, results <-chan collect.Result, reports <-chan []screen.Agent, keys <-chan string) error {
+func (v *view) loop(ctx context.Context, from feeds) error {
 	resized := make(chan os.Signal, 1)
 	notifyResize(resized)
 	v.model.Resize(v.size())
 	draw := time.NewTimer(0)
-	for {
+	var err error
+	for err == nil {
 		select {
 		case <-ctx.Done():
 			return nil
-		case r := <-results:
+		case r := <-from.results:
 			v.model.Take(r)
 			draw.Reset(together)
-		case a := <-reports:
+		case a := <-from.reports:
 			v.model.SetAgents(a)
 			draw.Reset(together)
-		case k, open := <-keys:
+		case v.alerts.spending = <-from.spending:
+			draw.Reset(together)
+		case k, open := <-from.keys:
 			if !v.key(k, open) {
 				return nil
 			}
@@ -118,11 +138,11 @@ func (v *view) loop(ctx context.Context, results <-chan collect.Result, reports 
 			v.painter.Forget()
 			draw.Reset(0)
 		case <-draw.C:
-			if err := v.painter.Draw(v.model.View()); err != nil {
-				return err
-			}
+			v.model.SetAlerts(texts(v.alerts.look(v.model, time.Now())))
+			err = v.painter.Draw(v.model.View())
 		}
 	}
+	return err
 }
 
 // key returns false when the live view is to end: by a key, or because the

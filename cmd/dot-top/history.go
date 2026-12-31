@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/sebastienrousseau/dot-top/internal/alert"
 	"github.com/sebastienrousseau/dot-top/internal/collect"
 	"github.com/sebastienrousseau/dot-top/internal/host"
 	"github.com/sebastienrousseau/dot-top/internal/record"
@@ -44,13 +45,18 @@ func recordings() string { return filepath.Join(stateFolder(), "dot", "top") }
 func keepRecording(stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
+	watch, err := newAlerts()
+	if err != nil {
+		logf(stderr, "dot-top: %v\n", err)
+		return exitFailed
+	}
 	r := &record.Recorder{Folder: recordings(), Keep: keepDays}
 	if err := r.Open(); err != nil {
 		logf(stderr, "dot-top: %v\n", err)
 		return exitFailed
 	}
 	logf(stderr, "dot-top: recording to %s until ctrl+c\n", r.Folder)
-	err := recordUntil(ctx, r)
+	err = recordUntil(ctx, r, &teller{alerts: watch, stderr: stderr})
 	if closed := r.Close(); err == nil {
 		err = closed
 	}
@@ -62,7 +68,7 @@ func keepRecording(stderr io.Writer) int {
 }
 
 // recordUntil feeds a model that nobody sees, and keeps what it knows.
-func recordUntil(ctx context.Context, r *record.Recorder) error {
+func recordUntil(ctx context.Context, r *record.Recorder, t *teller) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	results := make(chan collect.Result, 8)
@@ -73,6 +79,8 @@ func recordUntil(ctx context.Context, r *record.Recorder) error {
 	}
 	go s.Run(ctx)
 	go watchAgents(ctx, reports)
+	spending := make(chan []alert.Alert, 1)
+	go watchSpending(ctx, spending)
 	m, tick := screen.New(false), time.NewTicker(every)
 	defer tick.Stop()
 	for {
@@ -83,7 +91,9 @@ func recordUntil(ctx context.Context, r *record.Recorder) error {
 			m.Take(res)
 		case a := <-reports:
 			m.SetAgents(a)
+		case t.alerts.spending = <-spending:
 		case now := <-tick.C:
+			t.tell(m, now)
 			if err := r.Add(taken(m, now)); err != nil {
 				return err
 			}

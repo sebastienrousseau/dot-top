@@ -103,13 +103,26 @@ Windows on amd64 and arm64. The binary is pure Go (`CGO_ENABLED=0`).
 
 ```bash
 dot-top --once --json
-# {"schema":"top/snapshot.v1","version":"0.2.582","collectors":[]}
+# {"schema":"top/snapshot.v1","version":"0.2.582","collectors":[...]}
 ```
 
-(A local `make build` without `VERSION=...` reports `"version":"dev"`.) The
-collectors list is empty because no collector exists yet. dot-top never
-fills in a number it did not measure; unsupported metrics will appear as
-`n/a` with a reason.
+(A local `make build` without `VERSION=...` reports `"version":"dev"`.)
+dot-top never fills in a number it did not measure; what it cannot measure
+is `n/a`, with a reason.
+
+### Alerts
+
+The first line tells what needs you: an agent that waits for two minutes, a
+budget of `dot agent budget show` that is spent or nearly, memory that is 95%
+full, or a part that is too hot for a minute. `dot-top record` writes each to
+stderr when it begins. Your own limits go into `~/.config/dot/top/limits`:
+
+```text
+memory 90 5m          # more than 90% for five minutes
+cpu 98 10m            # the processor has no limit unless you set one
+disk-temperature off
+agent-waits 10m
+```
 
 ---
 
@@ -134,6 +147,7 @@ repository). Every family repository ships at the same family version.
 | Agent attribution | Processor and memory of each session, with all that it started | built on Linux and macOS |
 | History | `dot-top record`, then `dot-top report --by agent`, `model` or `project`, `--days`, `--json` | built on Linux and macOS |
 | Hardware | Temperatures, graphics card (amdgpu), power, waiting (PSI) | built on Linux; other cards and macOS are not |
+| Alerts | An agent that waits for you, a spent budget of the AI policy, memory or heat over its limit; yours in `~/.config/dot/top/limits` | built on Linux and macOS; heat on Linux |
 | Prompt cache | Tokens, hit rate and the last miss with its reason (`--view agents`) | built for Claude Code and Codex |
 | Control | End, suspend, resume or slow a process; never one that reused its PID | built on Linux and macOS |
 | Live view | A quarter to a whole screen; sort, find, pause; at most 1% of a core and 20 MiB (`make budget`) | built |
@@ -147,7 +161,8 @@ repository). Every family repository ships at the same family version.
   to root, so they show n/a.
 - For fleet or remote monitoring: dot-top reads the local host only and
   makes no network connections.
-- For alerting or long-term retention: it keeps a short in-memory history.
+- To be called at night: its alerts are on its screen, or on stderr of
+  `dot-top record`. It sends no message, and keeps recordings for 30 days.
 
 ---
 

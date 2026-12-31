@@ -218,7 +218,7 @@ func folderOr(variable, name string) string {
 // watchAgents reads the agents' reports every other second.
 func watchAgents(ctx context.Context, out chan<- []screen.Agent) {
 	state, home := stateFolder(), os.Getenv("HOME")
-	caches := &host.Caches{Claude: folderOr("CLAUDE_CONFIG_DIR", ".claude"), Codex: folderOr("CODEX_HOME", ".codex")}
+	caches := &host.Caches{Claude: folderOr("CLAUDE_CONFIG_DIR", ".claude"), Codex: folderOr("CODEX_HOME", ".codex"), Gemini: filepath.Join(os.Getenv("HOME"), ".gemini")}
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
 	for {

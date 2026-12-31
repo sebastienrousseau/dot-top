@@ -35,7 +35,7 @@ func TestCodex(t *testing.T) {
 		"none of these":  {counted(1, 20, 20000, 0), "the prompt changed", 20000, 0},
 	} {
 		tr := file(t, begin, c.then)
-		tr.Codex = true
+		tr.Tool = "codex"
 		if h := updated(t, tr); h.Miss != c.miss || h.Model != map[bool]string{true: "b", false: "a"}[name == "another model"] || h.Context != c.context || h.Hit != c.hit {
 			t.Errorf("%s: %+v, want %+v", name, h, c)
 		}

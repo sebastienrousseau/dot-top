@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 // Copyright (c) 2026 Sebastien Rousseau
 
-// Package agents reads how well a session of Claude Code or Codex uses
-// its prompt cache. It takes only numbers, names of models and times from a transcript:
+// Package agents reads how well a session of Claude Code, Codex or
+// Gemini CLI uses its prompt cache. It takes only numbers, names of models and times from a transcript:
 // no prompt, answer or file is decoded.
 package agents
 
@@ -44,8 +44,8 @@ type request struct {
 
 // Transcript follows one file. The zero value with a Path is ready.
 type Transcript struct {
-	Path  string
-	Codex bool // written by Codex, not by Claude Code
+	Path string
+	Tool string // that wrote it: claude, codex or gemini
 
 	offset    int64
 	seen      string // the last message: one is written in several lines
@@ -105,7 +105,7 @@ func (t *Transcript) Update() (h Health, ok bool, err error) {
 // of a line. A file that became shorter is another one.
 func (t *Transcript) begin(size int64) (partial bool) {
 	if size < t.offset {
-		*t = Transcript{Path: t.Path, Codex: t.Codex}
+		*t = Transcript{Path: t.Path, Tool: t.Tool}
 	}
 	if t.offset == 0 && size > first {
 		t.offset = size - first
@@ -133,9 +133,12 @@ func (t *Transcript) read(r *bufio.Reader, partial bool) error {
 			return err
 		}
 		if !partial && int64(len(whole)) == size {
-			if t.Codex {
+			switch t.Tool {
+			case "codex":
 				t.takeCodex(whole)
-			} else {
+			case "gemini":
+				t.takeGemini(whole)
+			default:
 				t.take(whole)
 			}
 		}
@@ -184,6 +187,11 @@ func (t *Transcript) add(now request) {
 			t.miss, t.missAt = why, now.at
 		}
 	}
+	t.append(now)
+}
+
+// append keeps the last requests.
+func (t *Transcript) append(now request) {
 	if len(t.last) == window {
 		t.last = append(t.last[:0], t.last[1:]...)
 	}

@@ -6,6 +6,7 @@ package host
 import (
 	"path/filepath"
 	"regexp"
+	"slices"
 
 	"github.com/sebastienrousseau/dot-top/internal/agents"
 )
@@ -15,6 +16,7 @@ import (
 type Caches struct {
 	Claude string // the folder of settings of Claude Code
 	Codex  string // and of Codex
+	Gemini string // and of Gemini CLI
 	known  map[string]*agents.Transcript
 }
 
@@ -47,14 +49,18 @@ func (c *Caches) find(s Session) *agents.Transcript {
 	patterns := map[string]string{
 		"claude": filepath.Join(c.Claude, "projects", "*", s.ID+".jsonl"),
 		"codex":  filepath.Join(c.Codex, "sessions", "*", "*", "*", "rollout-*-"+s.ID+".jsonl"),
+		"gemini": filepath.Join(c.Gemini, "tmp", "*", "chats", "session-*-"+s.ID[:min(8, len(s.ID))]+".jsonl"),
 	}
 	pattern, ok := patterns[s.Agent]
 	if !ok || !id.MatchString(s.ID) {
 		return nil
 	}
 	found, err := filepath.Glob(pattern)
+	if s.Agent == "gemini" {
+		found = slices.DeleteFunc(found, func(f string) bool { return !agents.IsGemini(f, s.ID) })
+	}
 	if err != nil || len(found) != 1 {
 		return nil
 	}
-	return &agents.Transcript{Path: found[0], Codex: s.Agent == "codex"}
+	return &agents.Transcript{Path: found[0], Tool: s.Agent}
 }

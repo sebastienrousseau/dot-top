@@ -46,30 +46,35 @@ func TestSessionsThatAreOverAreLeftOut(t *testing.T) {
 	}
 }
 
+// put writes a file, with the folders that it is in.
+func put(t *testing.T, text string, path ...string) {
+	t.Helper()
+	file := filepath.Join(path...)
+	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestCachesAreFoundByTheSession(t *testing.T) {
-	claude, codex := t.TempDir(), t.TempDir()
-	projects := filepath.Join(claude, "projects")
-	const session = "1234abcd-0000"
-	line := `{"type":"assistant","timestamp":"2026-12-31T10:00:00Z","message":{"id":"m","usage":{"input_tokens":1,"cache_read_input_tokens":3}}}` + "\n"
-	if err := os.MkdirAll(filepath.Join(projects, "-x"), 0o750); err != nil {
-		t.Fatal(err)
+	claude, codex, gemini := t.TempDir(), t.TempDir(), t.TempDir()
+	const session, chat = "1234abcd-0000", "9876fedc-0000-1"
+	put(t, `{"type":"assistant","timestamp":"2026-12-31T10:00:00Z","message":{"id":"m","usage":{"input_tokens":1,"cache_read_input_tokens":3}}}`+"\n",
+		claude, "projects", "-x", session+".jsonl")
+	put(t, `{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":9},"last_token_usage":{"input_tokens":8,"cached_input_tokens":2}}}}`+"\n",
+		codex, "sessions", "2026", "12", "31", "rollout-2026-12-31T10-00-00-abcd-1234.jsonl")
+	// Two chats whose names are the same: only the first line tells them apart.
+	for project, of := range map[string]string{"mine": chat, "other": "9876fedc-0000-2"} {
+		put(t, `{"sessionId":"`+of+`"}`+"\n"+`{"id":"1","type":"gemini","tokens":{"input":10,"cached":4}}`+"\n",
+			gemini, "tmp", project, "chats", "session-2026-12-31T10-00-9876fedc.jsonl")
 	}
-	if err := os.WriteFile(filepath.Join(projects, "-x", session+".jsonl"), []byte(line), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	rollouts := filepath.Join(codex, "sessions", "2026", "12", "31")
-	if err := os.MkdirAll(rollouts, 0o750); err != nil {
-		t.Fatal(err)
-	}
-	line = `{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":9},"last_token_usage":{"input_tokens":8,"cached_input_tokens":2}}}}` + "\n"
-	if err := os.WriteFile(filepath.Join(rollouts, "rollout-2026-12-31T10-00-00-abcd-1234.jsonl"), []byte(line), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	c := &Caches{Claude: claude, Codex: codex}
-	asked := []Session{{Agent: "claude", ID: session}, {Agent: "codex", ID: session}, {Agent: "claude", ID: "../*"}, {Agent: "claude", ID: "no-such-session"}, {Agent: "codex", ID: "abcd-1234"}}
+	c := &Caches{Claude: claude, Codex: codex, Gemini: gemini}
+	asked := []Session{{Agent: "claude", ID: session}, {Agent: "codex", ID: session}, {Agent: "claude", ID: "../*"}, {Agent: "claude", ID: "no-such-session"}, {Agent: "codex", ID: "abcd-1234"}, {Agent: "gemini", ID: chat}}
 	for range 2 {
 		got := c.Of(asked)
-		if len(got) != 2 || got[session].Hit != 75 || got["abcd-1234"].Hit != 25 {
+		if len(got) != 3 || got[session].Hit != 75 || got[chat].Hit != 40 || got["abcd-1234"].Hit != 25 {
 			t.Errorf("%+v", got)
 		}
 	}

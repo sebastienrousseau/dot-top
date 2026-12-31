@@ -1,3 +1,5 @@
+//go:build linux || darwin
+
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 // Copyright (c) 2026 Sebastien Rousseau
 
@@ -12,8 +14,6 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
-	"github.com/sebastienrousseau/dot-top/internal/collect/procfs"
 )
 
 func sleeper(t *testing.T) (*exec.Cmd, Target) {
@@ -23,33 +23,32 @@ func sleeper(t *testing.T) (*exec.Cmd, Target) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = c.Process.Kill(); _ = c.Wait() })
-	start, err := procfs.StartOf(proc, c.Process.Pid)
+	start, err := startOf(c.Process.Pid)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return c, Target{PID: c.Process.Pid, Start: start}
 }
 
-// word returns a field of /proc/PID/stat, counted from 1; the name of sleep
-// holds no blank.
-func word(t *testing.T, pid, n int) string {
+// ps asks the system's own ps for a field of a process.
+func ps(t *testing.T, pid int, field string) string {
 	t.Helper()
-	b, err := os.ReadFile(proc + "/" + strconv.Itoa(pid) + "/stat")
+	b, err := exec.Command("ps", "-o", field+"=", "-p", strconv.Itoa(pid)).Output()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.Fields(string(b))[n-1]
+	return strings.TrimSpace(string(b))
 }
 
 func waitState(t *testing.T, pid int, want string) {
 	t.Helper()
 	for range 200 {
-		if word(t, pid, 3) == want {
+		if ps(t, pid, "state")[:1] == want {
 			return
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	t.Fatalf("state %s, want %s", word(t, pid, 3), want)
+	t.Fatalf("state %s, want %s", ps(t, pid, "state"), want)
 }
 
 // The same number, another start: that is another process, and it lives on.
@@ -62,7 +61,7 @@ func TestAPIDThatWasUsedAgainIsLeftAlone(t *testing.T) {
 		}
 	}
 	waitState(t, c.Process.Pid, "S")
-	if nice := word(t, c.Process.Pid, 19); nice == strconv.Itoa(slow) {
+	if nice := ps(t, c.Process.Pid, "nice"); nice == strconv.Itoa(slow) {
 		t.Error("it was slowed")
 	}
 }
@@ -81,7 +80,7 @@ func TestSuspendResumeSlow(t *testing.T) {
 	if err := Do(target, Slow); err != nil {
 		t.Fatal(err)
 	}
-	if nice := word(t, c.Process.Pid, 19); nice != "10" {
+	if nice := ps(t, c.Process.Pid, "nice"); nice != "10" {
 		t.Errorf("nice %s", nice)
 	}
 }

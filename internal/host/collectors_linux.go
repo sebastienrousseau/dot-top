@@ -4,9 +4,7 @@
 package host
 
 import (
-	"fmt"
 	"os"
-	"os/user"
 
 	"github.com/sebastienrousseau/dot-top/internal/collect"
 	"github.com/sebastienrousseau/dot-top/internal/collect/procfs"
@@ -31,23 +29,5 @@ func Detail(p collect.Process) []string {
 	if !ok {
 		return nil
 	}
-	if u, err := user.LookupId(d.User); err == nil {
-		d.User = u.Username
-	}
-	orNone := func(s string) string {
-		if s == "" {
-			return "n/a"
-		}
-		return s
-	}
-	return []string{
-		fmt.Sprintf("%s  %d", p.Name, p.PID), "",
-		"user      " + orNone(d.User),
-		"folder    " + orNone(d.Folder),
-		fmt.Sprintf("parent    %d", p.PPID),
-		fmt.Sprintf("threads   %d", d.Threads),
-		fmt.Sprintf("memory    %d MiB", p.RSS>>20),
-		"command   " + orNone(d.Command), "",
-		"any key goes back",
-	}
+	return lines(p, d.User, d.Folder, d.Command, d.Threads)
 }

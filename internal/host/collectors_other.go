@@ -1,4 +1,4 @@
-//go:build !linux
+//go:build !linux && !darwin
 
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 // Copyright (c) 2026 Sebastien Rousseau

@@ -98,10 +98,11 @@ func TestNetworkCountsEachByteOnce(t *testing.T) {
 	row := func(down, up string) string { return down + " 0 0 0 0 0 0 0 " + up + " 0 0 0 0 0 0 0\n" }
 	root := folder(t, map[string]string{"net/dev": head + "    lo: " + row("5", "5") + "  eth0: " + row("1000", "10") + "docker0: " + row("1000", "10")})
 	c := &Network{Root: root}
-	if s := collected(t, c); len(s.Metrics) != 0 {
-		t.Errorf("one reading gave %v", s.Metrics)
+	first := collected(t, c)
+	if len(first.Metrics) != 0 {
+		t.Errorf("one reading gave %v", first.Metrics)
 	}
-	at := c.flow.at
+	at := first.Time
 	put(t, root, map[string]string{"net/dev": head + "    lo: " + row("900", "900") + "  eth0: " + row("3000", "510") + "docker0: " + row("3000", "510")})
 	s := collected(t, c)
 	seconds := s.Time.Sub(at).Seconds()
@@ -120,8 +121,8 @@ func TestDiskLeavesOutWhatIsOnTopOfAnother(t *testing.T) {
 	}
 	root := folder(t, map[string]string{"diskstats": stats("10", "20")})
 	c := &Disk{Root: root, Sys: sys}
-	collected(t, c)
-	at := c.flow.at
+	first := collected(t, c)
+	at := first.Time
 	put(t, root, map[string]string{"diskstats": stats("12", "23")})
 	s := collected(t, c)
 	seconds := s.Time.Sub(at).Seconds()

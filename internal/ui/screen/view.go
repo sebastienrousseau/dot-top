@@ -235,14 +235,17 @@ func (m *Model) table(width, height int) []string {
 // row is one process; a narrow window leaves the PID and the state out.
 func row(p collect.Process, width, indent int) string {
 	name := strings.Repeat("  ", indent) + clean(p.Name)
-	cpu := "n/a"
-	if !math.IsNaN(p.CPU) {
+	cpu, memory := "n/a", "n/a"
+	if !math.IsNaN(p.CPU) && !p.Closed {
 		cpu = strconv.FormatFloat(p.CPU, 'f', 1, 64)
 	}
-	if width < 40 {
-		return fmt.Sprintf("%5s %6s %s", cpu, bytesOf(float64(p.RSS)), name)
+	if !p.Closed {
+		memory = bytesOf(float64(p.RSS))
 	}
-	return fmt.Sprintf("%5s %6s %7d %c %s", cpu, bytesOf(float64(p.RSS)), p.PID, p.State, name)
+	if width < 40 {
+		return fmt.Sprintf("%5s %6s %s", cpu, memory, name)
+	}
+	return fmt.Sprintf("%5s %6s %7d %c %s", cpu, memory, p.PID, p.State, name)
 }
 
 func (m *Model) footer() string {

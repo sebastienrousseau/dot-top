@@ -12,7 +12,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"time"
 )
 
 // reader reads small files again and again into one buffer.
@@ -93,13 +92,4 @@ func numbers(b []byte, dst []uint64) bool {
 		}
 	}
 	return true
-}
-
-// rate is a counter's change per second. ok is false without an earlier
-// reading, and when the counter went back: a device was replaced.
-func rate(before, now uint64, elapsed time.Duration) (perSecond float64, ok bool) {
-	if elapsed <= 0 || now < before {
-		return 0, false
-	}
-	return float64(now-before) / elapsed.Seconds(), true
 }

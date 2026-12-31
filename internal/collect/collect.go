@@ -46,6 +46,7 @@ type Process struct {
 	Folder    string  // where it works; only for the programs a collector was asked to look at
 	State     byte    // as ps prints it: R, S, D, T, Z...
 	CPU       float64 // percent of one core since the last Sample; NaN before there are two
+	Closed    bool    // the system does not tell this user what it takes: CPU and RSS are n/a
 	RSS       uint64  // resident memory in bytes
 }
 

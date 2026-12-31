@@ -12,29 +12,11 @@ import (
 	"github.com/sebastienrousseau/dot-top/internal/collect"
 )
 
-// flow turns two counters into rates: bytes in and out since the last Sample.
-type flow struct {
-	in, out uint64
-	at      time.Time
-}
-
-func (f *flow) add(dst *collect.Sample, inName, outName string, in, out uint64) {
-	if !f.at.IsZero() {
-		if v, ok := rate(f.in, in, dst.Time.Sub(f.at)); ok {
-			dst.Add(inName, "B/s", v)
-		}
-		if v, ok := rate(f.out, out, dst.Time.Sub(f.at)); ok {
-			dst.Add(outName, "B/s", v)
-		}
-	}
-	f.in, f.out, f.at = in, out, dst.Time
-}
-
 // Network measures what all interfaces but the loopback receive and send.
 type Network struct {
 	Root string // "/proc"
 	file reader
-	flow flow
+	flow collect.Flow
 }
 
 // Name implements collect.Collector.
@@ -80,7 +62,7 @@ func (n *Network) Collect(_ context.Context, dst *collect.Sample) error {
 			up += f[8]
 		}
 	}
-	n.flow.add(dst, "net.down", "net.up", down, up)
+	n.flow.Add(dst, "net.down", "net.up", down, up)
 	return nil
 }
 
@@ -89,7 +71,7 @@ type Disk struct {
 	Root string // "/proc"
 	Sys  string // "/sys/block": it names whole disks, not their partitions
 	file reader
-	flow flow
+	flow collect.Flow
 }
 
 // Name implements collect.Collector.
@@ -126,7 +108,7 @@ func (d *Disk) Collect(_ context.Context, dst *collect.Sample) error {
 			written += f[6] * sector
 		}
 	}
-	d.flow.add(dst, "disk.read", "disk.write", read, written)
+	d.flow.Add(dst, "disk.read", "disk.write", read, written)
 	return nil
 }
 

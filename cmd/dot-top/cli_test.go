@@ -110,6 +110,12 @@ func checkSnapshot(t *testing.T, args []string) {
 func checkMetrics(t *testing.T, collectors []collectorSnapshot) {
 	t.Helper()
 	for _, c := range collectors {
+		if c.Metrics == nil {
+			t.Errorf("%s has null where a list belongs", c.Name)
+		}
+		if !anySupported(c.Caps) {
+			continue // a virtual computer has no sensors
+		}
 		if len(c.Metrics) == 0 || c.Metrics[0].Name == "" {
 			t.Errorf("%s has no metric", c.Name)
 		}

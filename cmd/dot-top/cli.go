@@ -198,8 +198,10 @@ func measure(o options, stdout, stderr io.Writer) int {
 // tellsAny reports whether the computer has something for the collector to
 // read. One without sensors, a virtual one, is not at fault: its snapshot
 // says what is missing and why.
-func tellsAny(c collect.Collector) bool {
-	for _, m := range c.Caps() {
+func tellsAny(c collect.Collector) bool { return anySupported(c.Caps()) }
+
+func anySupported(caps collect.Capabilities) bool {
+	for _, m := range caps {
 		if m.Supported {
 			return true
 		}

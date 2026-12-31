@@ -24,7 +24,7 @@ func (broken) Collect(context.Context, *collect.Sample) error { return errors.Ne
 
 func TestAComputerWithoutSensorsHasASnapshot(t *testing.T) {
 	snap, err := sampled(context.Background(), []collect.Collector{broken{}}, 0)
-	if err != nil || len(snap.Collectors) != 1 {
+	if err != nil || len(snap.Collectors) != 1 || snap.Collectors[0].Metrics == nil {
 		t.Errorf("%v, %+v", err, snap)
 	}
 	if _, err := sampled(context.Background(), []collect.Collector{broken{supported: true}}, 0); err == nil {

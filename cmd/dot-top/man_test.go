@@ -56,3 +56,24 @@ func TestTheManualPageNamesWhatHelpNames(t *testing.T) {
 		section(t, page, name)
 	}
 }
+
+// The manifest names the commands that dot offers as dot top: each is one of
+// the program, with its options, and so is each command with an object.
+func TestTheManifestOffersWhatTheProgramHas(t *testing.T) {
+	raw, err := os.ReadFile("../../dot-plugin.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, commands, _ := strings.Cut(usage, "Commands:\n")
+	commands, options, _ := strings.Cut(commands, "Options:\n")
+	pairs := strings.ReplaceAll(string(raw), "\"\nverb = \"", " ")
+	offered := found(`(?m)^object = "(\w+ \w+)"$`, pairs)
+	if want := found(`(?m)^  (\w+ \w+)  `, commands); !slices.Equal(offered, want) {
+		t.Errorf("the manifest offers %q, the program has %q", offered, want)
+	}
+	for _, long := range found(`(?m)^long = "(\w+)"$`, string(raw)) {
+		if !strings.Contains(options, "--"+long+" ") {
+			t.Errorf("the program has no --%s", long)
+		}
+	}
+}

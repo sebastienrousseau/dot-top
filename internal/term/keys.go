@@ -11,6 +11,7 @@ import (
 // sequences are what terminals send for keys without a letter.
 var sequences = []struct{ bytes, key string }{
 	{"\x1b[A", "up"}, {"\x1bOA", "up"}, {"\x1b[B", "down"}, {"\x1bOB", "down"},
+	{"\x1b[C", "right"}, {"\x1bOC", "right"}, {"\x1b[D", "left"}, {"\x1bOD", "left"},
 	{"\x1b[5~", "pgup"}, {"\x1b[6~", "pgdown"}, {"\x1b[H", "home"}, {"\x1bOH", "home"}, {"\x1b[1~", "home"},
 	{"\x1b[F", "end"}, {"\x1bOF", "end"}, {"\x1b[4~", "end"},
 }

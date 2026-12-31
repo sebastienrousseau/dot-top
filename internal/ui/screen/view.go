@@ -218,7 +218,11 @@ func (m *Model) agentLine(i, width int) string {
 		rest = m.usage(i) + rest
 	}
 	if !m.now.IsZero() && width >= 50 {
-		rest = fmt.Sprintf(" %4s%s", age(m.now.Sub(a.Since)), rest)
+		since := ""
+		if !a.Since.IsZero() {
+			since = age(m.now.Sub(a.Since))
+		}
+		rest = fmt.Sprintf(" %4s%s", since, rest)
 	}
 	rest += tail(clean(a.Folder), width-len(row)-len([]rune(rest)))
 	return m.paint(s, row) + fit(rest, width-len(row))
@@ -307,6 +311,8 @@ func row(p collect.Process, width, indent int) string {
 func (m *Model) footer() string {
 	text := "q quit  / find  s sort  ? keys"
 	switch {
+	case m.replayed != "":
+		text = m.replayed
 	case m.target.PID != 0:
 		text = m.menu()
 	case m.told != "":

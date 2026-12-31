@@ -36,7 +36,8 @@ Without a command it shows a live view; ? there lists the keys.
 
 Commands:
   measure          Sample once and print the result (same as --once)
-  record           Record until ctrl+c, for reports; keeps 30 days
+  record start     Record until ctrl+c, for reports; keeps 30 days
+  replay show      Go through the recordings on the same screen, with the arrows
   report show      What each agent did and took, from the recordings
 
 Options:
@@ -45,7 +46,7 @@ Options:
   -v, --verbose    Log diagnostics to stderr
       --view NAME  Start with "agents" alone, or with "all" (the default)
       --by NAME    For a report: by "agent" (the default), "model" or "project"
-      --days N     For a report: the last N days, 1 (today) to 30
+      --days N     For report and replay: the last N days, 1 (today) to 30
       --once       Sample once, print, and exit
       --json       With --once, measure or report: print JSON
 `
@@ -163,7 +164,9 @@ func dispatch(o options, stdout, stderr io.Writer) int {
 		return measure(o, stdout, stderr)
 	case "report", "report show":
 		return report(o, stdout, stderr)
-	case "record":
+	case "replay", "replay show":
+		return replay(o, stdout, stderr)
+	case "record", "record start":
 		return keepRecording(stderr)
 	default:
 		logf(stderr, "dot-top: unknown command %q\nTry 'dot-top --help'.\n", cmd)

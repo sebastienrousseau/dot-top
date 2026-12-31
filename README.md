@@ -146,6 +146,7 @@ repository). Every family repository ships at the same family version.
 | Agents | The state of each session, from the hooks of `dot cli hook` | built |
 | Agent attribution | Processor and memory of each session, with all that it started | built on Linux and macOS |
 | History | `dot-top record`, then `dot-top report --by agent`, `model` or `project`, `--days`, `--json` | built on Linux and macOS |
+| Replay | `dot-top replay`: a recording on the same screen, moved with the arrows, without the processes | built on Linux and macOS |
 | Hardware | Temperatures, graphics card (amdgpu), power, waiting (PSI) | built on Linux; other cards and macOS are not |
 | Alerts | An agent that waits for you, a spent budget of the AI policy, memory or heat over its limit; yours in `~/.config/dot/top/limits` | built on Linux and macOS; heat on Linux |
 | Prompt cache | Tokens, hit rate and the last miss with its reason (`--view agents`) | built for Claude Code and Codex |

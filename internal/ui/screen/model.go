@@ -89,6 +89,7 @@ type Model struct {
 	filter        string
 	typing        bool
 	paused        bool
+	replayed      string // when it was, for a recording
 	help          bool
 	selected      int
 	graphs        []float64 // reused by View
@@ -117,6 +118,17 @@ func (m *Model) SetAgents(a []Agent) {
 func (m *Model) SetAlerts(a []string) {
 	if !m.paused {
 		m.alerts = a
+	}
+}
+
+// Replay shows a moment of a recording: agents with what they took then, and
+// a line that says when it was. Processes are not recorded.
+func (m *Model) Replay(uses []Use, when string) {
+	m.replayed, m.hidden[Processes] = when, true
+	m.agents, m.used = m.agents[:0], m.used[:0]
+	for _, u := range uses {
+		m.agents = append(m.agents, u.Agent)
+		m.used = append(m.used, use{cpu: u.CPU, rss: u.Memory, ok: u.Known, runs: u.Runs})
 	}
 }
 

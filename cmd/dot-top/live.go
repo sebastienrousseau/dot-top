@@ -32,15 +32,24 @@ const together = 60 * time.Millisecond
 
 // live shows the screen until a key or a signal ends it.
 func live(o options, stdout, stderr io.Writer) int {
-	out, isFile := stdout.(*os.File)
-	if !isFile || !term.IsTerminal(int(out.Fd())) || !term.IsTerminal(int(os.Stdin.Fd())) { // #nosec G115 -- a descriptor is small
-		logf(stderr, "dot-top: the live view needs a terminal; try 'dot-top --once'\n")
-		return exitUsage
-	}
 	watch, err := newAlerts()
 	if err != nil {
 		logf(stderr, "dot-top: %v\n", err)
 		return exitFailed
+	}
+	return onTerminal(stdout, stderr, func(ctx context.Context, p *painter.Painter, size func() (int, int)) error {
+		v := &view{model: screen.New(os.Getenv("NO_COLOR") == ""), painter: p, size: size, alerts: watch}
+		v.model.OnlyAgents(o.view == "agents")
+		return v.run(ctx, os.Stdin)
+	})
+}
+
+// onTerminal gives show the whole terminal, and gives it back after that.
+func onTerminal(stdout, stderr io.Writer, show func(context.Context, *painter.Painter, func() (int, int)) error) int {
+	out, isFile := stdout.(*os.File)
+	if !isFile || !term.IsTerminal(int(out.Fd())) || !term.IsTerminal(int(os.Stdin.Fd())) { // #nosec G115 -- a descriptor is small
+		logf(stderr, "dot-top: the live view needs a terminal; try 'dot-top --once' or 'dot-top report'\n")
+		return exitUsage
 	}
 	before, err := term.MakeRaw(int(os.Stdin.Fd())) // #nosec G115 -- as above
 	if err != nil {
@@ -65,9 +74,7 @@ func live(o options, stdout, stderr io.Writer) int {
 		}
 		return w, h
 	}
-	v := &view{model: screen.New(os.Getenv("NO_COLOR") == ""), painter: p, size: size, alerts: watch}
-	v.model.OnlyAgents(o.view == "agents")
-	if err := v.run(ctx, os.Stdin); err != nil {
+	if err := show(ctx, p, size); err != nil {
 		restore()
 		logf(stderr, "dot-top: %v\n", err)
 		return exitFailed
@@ -229,6 +236,14 @@ func watchAgents(ctx context.Context, out chan<- []screen.Agent) {
 	}
 }
 
+// short writes a folder in the home folder with ~.
+func short(folder, home string) string {
+	if home != "" && (folder == home || strings.HasPrefix(folder, home+"/")) {
+		return "~" + folder[len(home):]
+	}
+	return folder
+}
+
 // agentsOf puts those that wait for a person first, then the latest.
 func agentsOf(sessions []host.Session, caches map[string]agents.Health, home string) []screen.Agent {
 	rank := map[string]int{"blocked": 0, "error": 1, "running": 2}
@@ -246,11 +261,7 @@ func agentsOf(sessions []host.Session, caches map[string]agents.Health, home str
 	})
 	out := make([]screen.Agent, 0, len(sessions))
 	for _, s := range sessions {
-		folder := s.Cwd
-		if home != "" && (folder == home || strings.HasPrefix(folder, home+"/")) {
-			folder = "~" + folder[len(home):]
-		}
-		a := screen.Agent{Tool: s.Agent, State: s.State, Path: s.Cwd, Folder: folder, Since: s.Time}
+		a := screen.Agent{Tool: s.Agent, State: s.State, Path: s.Cwd, Folder: short(s.Cwd, home), Since: s.Time}
 		if h, ok := caches[s.ID]; ok {
 			a.Cache = &screen.Cache{Model: h.Model, Context: h.Context, Hit: h.Hit, Miss: h.Miss, MissAt: h.MissAt}
 		}

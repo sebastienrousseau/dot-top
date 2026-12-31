@@ -17,7 +17,7 @@ PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
 DESTDIR ?=
 
-.PHONY: all test lint build bench budget mutate fmt-check vet install uninstall repro
+.PHONY: all test lint build bench budget soak mutate fmt-check vet install uninstall repro
 
 all: lint test build
 
@@ -55,9 +55,14 @@ repro:
 	cmp bin/repro-a bin/repro-b
 	@echo "reproducible: $$(shasum -a 256 bin/repro-a | cut -d' ' -f1)"
 
-# The live view stays within 1% of a core and 20 MiB, on Linux.
+# The live view stays within 1% of a core and 20 MiB.
 budget:
 	DOT_TOP_BUDGET=1 go test -count=1 -run '^TestBudget$$' -v ./cmd/dot-top
+
+# The live view and the recorder run for a day and do not grow.
+SOAK ?= 24h
+soak:
+	DOT_TOP_SOAK=$(SOAK) go test -count=1 -timeout 0 -run '^TestSoak$$' -v ./cmd/dot-top
 
 bench:
 	go test -run '^$$' -bench . -benchmem ./...

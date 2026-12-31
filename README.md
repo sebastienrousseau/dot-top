@@ -151,7 +151,7 @@ repository). Every family repository ships at the same family version.
 | Alerts | An agent that waits for you, a spent budget of the AI policy, memory or heat over its limit; yours in `~/.config/dot/top/limits` | built on Linux and macOS; heat on Linux |
 | Prompt cache | Tokens, hit rate and the last miss with its reason (`--view agents`) | built for Claude Code and Codex |
 | Control | End, suspend, resume or slow a process; never one that reused its PID | built on Linux and macOS |
-| Live view | A quarter to a whole screen; sort, find, pause; at most 1% of a core and 20 MiB (`make budget`) | built |
+| Live view | A quarter to a whole screen; sort, find, pause; at most 1% of a core and 20 MiB (`make budget`); a day without growing (`make soak`) | built |
 
 ---
 

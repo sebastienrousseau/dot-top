@@ -48,8 +48,12 @@ jobs:
 
       # 1% of a core and 20 MiB, for a 200x60 window and 600 processes.
       - name: budget of the live view
-        if: runner.os == 'Linux'
         run: make budget
+
+      # The live view and the recorder side by side: neither grows. A whole
+      # day of it is run by hand before a release (make soak).
+      - name: short soak
+        run: make soak SOAK=2m
 
       # Of the faults planted in what ends processes, tests notice 80%.
       - name: mutation score

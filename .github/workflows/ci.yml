@@ -51,6 +51,11 @@ jobs:
         if: runner.os == 'Linux'
         run: make budget
 
+      # Of the faults planted in what ends processes, tests notice 80%.
+      - name: mutation score
+        if: runner.os == 'Linux'
+        run: make mutate
+
       - name: build (CGO_ENABLED=0)
         env:
           CGO_ENABLED: "0"

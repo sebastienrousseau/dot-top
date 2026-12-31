@@ -17,9 +17,13 @@ PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
 DESTDIR ?=
 
-.PHONY: all test lint build bench budget fmt-check vet install uninstall repro
+.PHONY: all test lint build bench budget mutate fmt-check vet install uninstall repro
 
 all: lint test build
+
+# What the tests of the part that ends processes would notice.
+mutate:
+	go run ./tools/mutate -min 80 ./internal/control ./internal/alert
 
 test:
 	CGO_ENABLED=1 go test -race ./...

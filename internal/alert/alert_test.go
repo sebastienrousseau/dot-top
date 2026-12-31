@@ -77,6 +77,17 @@ func TestTheUsersLimits(t *testing.T) {
 	}
 }
 
+func TestTheEdgesOfALimit(t *testing.T) {
+	l := Defaults()
+	if err := l.Read(strings.NewReader("cpu 1000 24h\nmemory 1 0s")); err != nil {
+		t.Error(err)
+	}
+	a := Agent{Name: "a", State: "blocked", Since: start}
+	w := &Watch{Limits: l}
+	same(t, "an hour", looks(w, 3600, nil, a), "a waits for you, 1h")
+	same(t, "nearly", looks(w, 3599, nil, a), "a waits for you, 59m")
+}
+
 func TestAWrongLineIsNamed(t *testing.T) {
 	for text, want := range map[string]string{
 		"\nmemroy 80 5m":           `line 2: "memroy" has no limit; these have: cpu, `,
@@ -106,6 +117,8 @@ func TestSpending(t *testing.T) {
 		{"nearly", `{"schema":"agent/budget.v1","daily":{"limit_usd":5,"spent_usd":4.5,"state":"warning"}}`, "spent today: $4.50 of $5.00"},
 		{"both", `{"schema":"agent/budget.v1","daily":{"limit_usd":5,"spent_usd":6,"state":"spent"},"session_limit_usd":2,"sessions":[{"agent":"codex","spent_usd":3,"state":"spent"},{"agent":"claude","spent_usd":1,"state":"ok"}]}`,
 			"spent today: $6.00 of $5.00|a session of codex: $3.00 of $2.00"},
+		{"over, and nobody knows how much", `{"schema":"agent/budget.v1","daily":{"limit_usd":5,"spent_usd":null,"state":"spent"}}`, ""},
+		{"over no limit", `{"schema":"agent/budget.v1","daily":{"limit_usd":null,"spent_usd":5,"state":"spent"}}`, ""},
 		{"unknown", `{"schema":"agent/budget.v1","daily":{"limit_usd":5,"spent_usd":null,"state":"unknown"}}`, ""},
 	} {
 		got, err := Spending(strings.NewReader(c.document))

@@ -41,6 +41,8 @@ the dot family version.
   `top/snapshot.v1`.
 - `make budget` proves on the real program that the live view stays within
   1% of a core and 20 MiB with 600 processes. CI runs it.
+- `make mutate` plants faults in the code that ends processes and in the
+  alerts, and fails when the tests notice fewer than 80%. CI runs it.
 
 ### Changed
 

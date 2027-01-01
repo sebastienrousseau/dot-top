@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/sebastienrousseau/dot-top/internal/host"
 )
 
 func runCapture(args ...string) (code int, stdout, stderr string) {
@@ -20,6 +22,9 @@ func runCapture(args ...string) (code int, stdout, stderr string) {
 	code = run(args, &out, &errb)
 	return code, out.String(), errb.String()
 }
+
+// measuredHere is in the plain output of this system.
+var measuredHere = map[bool]string{true: "cpu.total", false: "nothing can be measured"}[len(host.Collectors()) > 0]
 
 func TestRun(t *testing.T) {
 	tests := []struct {
@@ -34,17 +39,20 @@ func TestRun(t *testing.T) {
 		{"help wins over bad command", []string{"nope", "--help"}, 0, "Usage: dot-top", ""},
 		{"short version", []string{"-V"}, 0, "dot-top dev\n", ""},
 		{"long version", []string{"--version"}, 0, "dot-top dev\n", ""},
-		{"no args", nil, 0, "", "interactive mode not built yet"},
-		{"verbose alone", []string{"-v"}, 0, "", "interactive mode not built yet"},
-		{"once plain", []string{"--once"}, 0, "nothing measured", ""},
-		{"once verbose", []string{"--once", "--verbose"}, 0, "nothing measured", "0 collectors registered"},
-		{"measure plain", []string{"measure"}, 0, "nothing measured", ""},
+		{"no args", nil, 64, "", "needs a terminal"},
+		{"verbose alone", []string{"-v"}, 64, "", "needs a terminal"},
+		{"once plain", []string{"--once"}, 0, measuredHere, ""},
+		{"once verbose", []string{"--once", "--verbose"}, 0, measuredHere, "collectors registered"},
+		{"measure plain", []string{"measure"}, 0, measuredHere, ""},
 		{"json without once", []string{"--json"}, 64, "", "--json needs --once"},
 		{"unknown long option", []string{"--frobnicate"}, 64, "", `unknown option "--frobnicate"`},
+		{"view without a name", []string{"--view"}, 64, "", "--view needs agents or all"},
+		{"view of something else", []string{"--view", "x"}, 64, "", "--view needs agents or all"},
+		{"view without a terminal", []string{"--view", "agents"}, 64, "", "needs a terminal"},
 		{"unknown short option", []string{"-x"}, 64, "", `unknown option "-x"`},
 		{"unknown command", []string{"explode"}, 127, "", `unknown command "explode"`},
-		{"planned command", []string{"report", "show"}, 127, "", "planned but not built"},
-		{"planned object default", []string{"report"}, 127, "", "planned but not built"},
+		{"report by nothing", []string{"report", "--by"}, 64, "", "--by needs agent or model or project"},
+		{"report of no days", []string{"report", "--days", "0"}, 64, "", "--days needs a number from 1 to 30"},
 		{"measure extra word", []string{"measure", "now"}, 127, "", `unknown command "measure now"`},
 		{"double dash ends options", []string{"--", "-V"}, 127, "", `unknown command "-V"`},
 	}
@@ -72,22 +80,44 @@ func checkStream(t *testing.T, name, got, want string) {
 
 func TestSnapshotJSON(t *testing.T) {
 	for _, args := range [][]string{{"--once", "--json"}, {"measure", "--json"}} {
-		code, stdout, stderr := runCapture(args...)
-		if code != 0 || stderr != "" {
-			t.Fatalf("%v: exit %d stderr %q", args, code, stderr)
+		checkSnapshot(t, args)
+	}
+}
+
+func checkSnapshot(t *testing.T, args []string) {
+	t.Helper()
+	code, stdout, stderr := runCapture(args...)
+	if code != 0 || stderr != "" {
+		t.Fatalf("%v: exit %d stderr %q", args, code, stderr)
+	}
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatalf("%v: invalid JSON %q: %v", args, stdout, err)
+	}
+	want := map[string]string{"schema": `"top/snapshot.v1"`, "version": `"dev"`}
+	var collectors []collectorSnapshot
+	if err := json.Unmarshal(doc["collectors"], &collectors); err != nil || len(doc) != 3 || len(collectors) != len(host.Collectors()) {
+		t.Fatalf("%v: %s (%v)", args, stdout, err)
+	}
+	checkMetrics(t, collectors)
+	for k, v := range want {
+		if string(doc[k]) != v {
+			t.Fatalf("%v: %s = %s, want %s", args, k, doc[k], v)
 		}
-		var doc map[string]json.RawMessage
-		if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
-			t.Fatalf("%v: invalid JSON %q: %v", args, stdout, err)
+	}
+}
+
+func checkMetrics(t *testing.T, collectors []collectorSnapshot) {
+	t.Helper()
+	for _, c := range collectors {
+		if c.Metrics == nil {
+			t.Errorf("%s has null where a list belongs", c.Name)
 		}
-		want := map[string]string{"schema": `"top/snapshot.v1"`, "version": `"dev"`, "collectors": `[]`}
-		if len(doc) != len(want) {
-			t.Fatalf("%v: keys %v, want exactly %v", args, doc, want)
+		if !anySupported(c.Caps) {
+			continue // a virtual computer has no sensors
 		}
-		for k, v := range want {
-			if string(doc[k]) != v {
-				t.Fatalf("%v: %s = %s, want %s", args, k, doc[k], v)
-			}
+		if len(c.Metrics) == 0 || c.Metrics[0].Name == "" {
+			t.Errorf("%s has no metric", c.Name)
 		}
 	}
 }
@@ -112,10 +142,10 @@ func TestBinary(t *testing.T) {
 	cmd := exec.CommandContext(ctx, bin) // stdin is /dev/null: no TTY
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+	if err := cmd.Run(); err == nil || errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		t.Fatalf("no-arg run: %v (ctx %v)", err, ctx.Err())
 	}
-	if !strings.Contains(stderr.String(), "interactive mode not built yet") {
+	if !strings.Contains(stderr.String(), "needs a terminal") {
 		t.Fatalf("stderr = %q", stderr.String())
 	}
 	code := exec.Command(bin, "explode").Run()

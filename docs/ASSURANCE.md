@@ -38,7 +38,7 @@ can do anything dot-top can), and kernel compromise.
   documented options and commands are accepted.
 - **Operating system to dot-top:** `/proc`, sysctl and libproc data
   (**planned**: T1 collectors) is parsed as untrusted.
-- **Agent transcripts to dot-top:** files under `~/.claude` and `~/.codex`
+- **Agent transcripts to dot-top:** files under `~/.claude`, `~/.codex` and `~/.gemini`
   (**planned**: T2), parsed as untrusted and read for metadata only.
 - **dot-top to other processes:** signals (**planned**: T2), same user only.
 

@@ -46,10 +46,35 @@ jobs:
       - name: go test -race
         run: go test -race ./...
 
+      # 1% of a core and 20 MiB, for a 200x60 window and 600 processes.
+      - name: budget of the live view
+        run: make budget
+
+      # The live view and the recorder side by side: neither grows. A whole
+      # day of it is run by hand before a release (make soak).
+      - name: short soak
+        run: make soak SOAK=2m
+
+      # Of the faults planted in what ends processes, tests notice 80%.
+      - name: mutation score
+        if: runner.os == 'Linux'
+        run: make mutate
+
       - name: build (CGO_ENABLED=0)
         env:
           CGO_ENABLED: "0"
         run: go build ./...
+
+      - name: manual page
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          into="$(mktemp -d)"
+          make install DESTDIR="$into" PREFIX=/usr VERSION=0.0.0
+          said="$(man --warnings -E UTF-8 -l -Tutf8 -Z "$into/usr/share/man/man1/dot-top.1" 2>&1 >/dev/null)"
+          [[ -z "$said" ]] || { echo "::error::$said"; exit 1; }
+          make uninstall DESTDIR="$into" PREFIX=/usr
+          [[ -z "$(find "$into" -type f)" ]]
 
       # Two builds from clean caches must be bit-for-bit identical.
       - name: reproducible build

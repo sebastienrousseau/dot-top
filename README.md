@@ -16,11 +16,10 @@
   <a href="https://scorecard.dev/viewer/?uri=github.com/sebastienrousseau/dot-top"><img src="https://api.scorecard.dev/projects/github.com/sebastienrousseau/dot-top/badge" alt="OpenSSF Scorecard" height="28" /></a>
 </p>
 
-> **Foundation stage: collectors and UI not built yet.** This repository
-> holds the measurement scheduler, sample store, graph renderer and CLI
-> skeleton, and ships signed releases in lockstep with the dot family.
-> There are no collectors and no interactive UI yet; `dot-top --once --json`
-> prints an empty, honest snapshot.
+> **First stage: the live view, on Linux and macOS.** `dot-top` shows processor,
+> memory, disks, network, processes and the sessions of AI tools with their
+> state. On Windows it measures nothing yet and says so. It ships
+> signed releases in lockstep with the dot family.
 
 ---
 
@@ -39,7 +38,7 @@
 With [mise](https://mise.jdx.dev/):
 
 ```bash
-mise use -g github:sebastienrousseau/dot-top@0.2.582
+mise use -g github:sebastienrousseau/dot-top@0.2.583
 ```
 
 Pre-built archives for Linux, macOS and Windows (`amd64` and `arm64`) are
@@ -73,12 +72,12 @@ Download the archive you want with `SHA256SUMS` and
 `SHA256SUMS.sigstore.json`, then, with [cosign](https://github.com/sigstore/cosign)
 v3 or later, check, in order, that the checksums were
 signed by the release workflow of this repository for that tag, and that
-your archive matches them (shown below for `v0.2.582`):
+your archive matches them (shown below for `v0.2.583`):
 
 ```bash
 cosign verify-blob SHA256SUMS \
   --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity "https://github.com/sebastienrousseau/dot-top/.github/workflows/release.yml@refs/tags/v0.2.582" \
+  --certificate-identity "https://github.com/sebastienrousseau/dot-top/.github/workflows/release.yml@refs/tags/v0.2.583" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 sha256sum --check --ignore-missing SHA256SUMS   # macOS: shasum -a 256 --check --ignore-missing
 ```
@@ -88,7 +87,7 @@ tag in `sebastienrousseau/dot-top` can produce it, so a signature made
 anywhere else fails. To check where and how an archive was built:
 
 ```bash
-gh attestation verify dot-top_0.2.582_linux_amd64.tar.gz --repo sebastienrousseau/dot-top
+gh attestation verify dot-top_0.2.583_linux_amd64.tar.gz --repo sebastienrousseau/dot-top
 ```
 
 ---
@@ -104,13 +103,26 @@ Windows on amd64 and arm64. The binary is pure Go (`CGO_ENABLED=0`).
 
 ```bash
 dot-top --once --json
-# {"schema":"top/snapshot.v1","version":"0.2.582","collectors":[]}
+# {"schema":"top/snapshot.v1","version":"0.2.583","collectors":[...]}
 ```
 
-(A local `make build` without `VERSION=...` reports `"version":"dev"`.) The
-collectors list is empty because no collector exists yet. dot-top never
-fills in a number it did not measure; unsupported metrics will appear as
-`n/a` with a reason.
+(A local `make build` without `VERSION=...` reports `"version":"dev"`.)
+dot-top never fills in a number it did not measure; what it cannot measure
+is `n/a`, with a reason.
+
+### Alerts
+
+The first line tells what needs you: an agent that waits for two minutes, a
+budget of `dot agent budget show` that is spent or nearly, memory that is 95%
+full, or a part that is too hot for a minute. `dot-top record start` writes each to
+stderr when it begins. Your own limits go into `~/.config/dot/top/limits`:
+
+```text
+memory 90 5m          # more than 90% for five minutes
+cpu 98 10m            # the processor has no limit unless you set one
+disk-temperature off
+agent-waits 10m
+```
 
 ---
 
@@ -130,18 +142,28 @@ repository). Every family repository ships at the same family version.
 | Scheduling | One goroutine per collector; overruns skip ticks | built |
 | Rendering | Braille graph (2x4 dots per cell) and block fallback, zero allocations per frame | built |
 | CLI | `--help`, `--version`, `--verbose`, `--once --json`, family exit codes | built |
-| Collectors | CPU, memory, disk, network, processes | not started |
-| Agent attribution | Claude Code and Codex sessions | not started |
-| Interactive UI | Bubble Tea v2 TUI | not started |
+| Collectors | CPU, memory, disk, network, processes | built on Linux and macOS |
+| Agents | The state of each session, from the hooks of `dot cli hook` | built |
+| Agent attribution | Processor and memory of each session, with all that it started | built on Linux and macOS |
+| History | `dot-top record start`, then `dot-top report --by agent`, `model` or `project`, `--days`, `--json` | built on Linux and macOS |
+| Replay | `dot-top record show`: a recording on the same screen, moved with the arrows, without the processes | built on Linux and macOS |
+| Hardware | Temperatures, graphics card (AMD, Intel, NVIDIA), power, waiting (PSI) | built on Linux; Intel and NVIDIA are tested on recorded values only, not on a card; macOS tells the load of the card and its memory, but not temperatures or power |
+| Alerts | An agent that waits for you, a spent budget of the AI policy, memory or heat over its limit; yours in `~/.config/dot/top/limits` | built on Linux and macOS; heat on Linux |
+| Prompt cache | Tokens, hit rate and the last miss with its reason (`--view agents`) | built for Claude Code, Codex and Gemini CLI, whose cache promises nothing, so its misses have no reason |
+| Control | End, suspend, resume or slow a process; never one that reused its PID | built on Linux and macOS |
+| Live view | A quarter to a whole screen; sort, find, pause; at most 1% of a core and 20 MiB (`make budget`); a day without growing (`make soak`) | built |
 
 ---
 
 ## When not to use dot-top
 
-- Today, for anything: it measures nothing yet. Use btop, htop or atop.
+- On Windows: it measures nothing there yet.
+- On macOS, to see what another user's processes take: macOS tells that only
+  to root, so they show n/a.
 - For fleet or remote monitoring: dot-top reads the local host only and
   makes no network connections.
-- For alerting or long-term retention: it keeps a short in-memory history.
+- To be called at night: its alerts are on its screen, or on stderr of
+  `dot-top record start`. It sends no message, and keeps recordings for 30 days.
 
 ---
 
@@ -167,7 +189,7 @@ no telemetry. It is pure Go with cgo disabled.
 
 ## Documentation
 
-- User manual: not written yet (pre-release).
+- `man dot-top`, which `make install` and each archive of a release have ([source](man/dot-top.1)).
 - API reference: [pkg.go.dev](https://pkg.go.dev/github.com/sebastienrousseau/dot-top) once the module is published.
 - Developer docs: [`DEVELOPMENT.md`](DEVELOPMENT.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and the security assurance case, [`docs/ASSURANCE.md`](docs/ASSURANCE.md).
 - Project: [`ROADMAP.md`](ROADMAP.md), [`GOVERNANCE.md`](GOVERNANCE.md), [`CONTRIBUTING.md`](CONTRIBUTING.md). Report bugs and ideas in [GitHub issues](https://github.com/sebastienrousseau/dot-top/issues).

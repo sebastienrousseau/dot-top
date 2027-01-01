@@ -1,47 +1,83 @@
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 # Copyright (c) 2026 Sebastien Rousseau
 #
-# Command names of dot top (ADR-020, manifest v1). The commands, object and
-# alias mirror plugins/top/dot-plugin.toml in the dotfiles repository; keep
-# the two identical until the monorepo copy is retired. `legacy` is the
-# monorepo route and is dropped once this repository ships the domain.
-# The version is the family version (ADR-021) and moves in lockstep.
+# Command names of dot top (ADR-020, manifest v1). From [[objects]] on it is
+# plugins/top/dot-plugin.toml of the dotfiles; keep the two the same until that
+# copy is gone. TestTheManifestOffersWhatTheProgramHas compares it with the
+# program. The version is the family version (ADR-021) and moves in lockstep.
 schema = "cli/manifest.v1"
 name = "top"
 domain = "top"
-version = "0.2.582"
+version = "0.2.583"
 license = "Apache-2.0 OR MIT"
 summary = "what the machine and its agents are doing"
 default = "tui"
-legacy = "intelligence"
 platforms = ["darwin-amd64", "darwin-arm64", "linux-amd64", "linux-arm64", "windows-amd64", "windows-arm64"]
 
 [entry]
 binary = "dot-top"
 
-# Reserved by the schema for P2.3 (ADR-016 trust path). Declares the most
-# dot-top will ever need: read process tables and agent transcripts, signal
-# processes owned by the same user, and no network access at all.
+# The most that dot-top ever needs (ADR-016): read what the kernel says of the
+# machine and the sessions of AI tools, keep its own recordings, and signal
+# processes of the same user. It opens no connection.
 [capabilities]
-read = ["/proc", "~/.claude/projects", "~/.codex/sessions"]
+read = ["/proc", "/sys", "~/.claude", "~/.codex", "~/.gemini", "~/.config/dot/top"]
+write = ["~/.local/state/dot/top"]
 signal = "same-uid"
 network = false
 
 [[objects]]
+name = "record"
+summary = "recordings of the machine and its agents"
+default = "show"
+
+[[objects]]
 name = "report"
-summary = "usage by model, agent or project"
+summary = "what each agent did and took"
 default = "show"
 
 [[commands]]
-verb = "measure"
+object = "record"
+verb = "start"
+effect = "write"
+summary = "Record until ctrl+c; keeps 30 days"
+
+[[commands]]
+object = "record"
+verb = "show"
 effect = "read"
-summary = "Sample once and print the result"
+output = "top/record.v1"
+summary = "Go through the recordings on the same screen"
+
+[[commands.flags]]
+long = "days"
+value = "number"
+summary = "The last N days, 1 (today) to 30"
+
+[[commands.flags]]
+long = "json"
+summary = "List the recorded days as JSON (top/record.v1)"
 
 [[commands]]
 object = "report"
 verb = "show"
 effect = "read"
-summary = "Usage report"
+output = "top/report.v1"
+summary = "What each agent did and took, from the recordings"
+
+[[commands.flags]]
+long = "by"
+value = "group"
+summary = "By agent (the default), model or project"
+
+[[commands.flags]]
+long = "days"
+value = "number"
+summary = "The last N days, 1 (today) to 30"
+
+[[commands.flags]]
+long = "json"
+summary = "Print it as JSON (top/report.v1)"
 
 [[aliases]]
 name = "intelligence"

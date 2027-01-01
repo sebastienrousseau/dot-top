@@ -14,7 +14,8 @@ release that completes it, at the family version.
 - CPU, memory, disk and network collectors on Linux and macOS, checked
   against `ps`, `vm_stat` and `netstat`.
 - Process collector (Linux `/proc` dirfd, macOS libproc through purego).
-- Layout engine, themes (including btop theme import and the dot palette).
+- Layout engine, the colours of the dotfiles theme (no import of
+  btop themes: the screen has two colours).
 - Budgets as release gates: at most 1% of one core and 20 MiB at a 1 s
   interval with 600 processes.
 - First signed release, installable with `mise use github:sebastienrousseau/dot-top` (done: `v0.2.565`).

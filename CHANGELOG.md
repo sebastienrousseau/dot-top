@@ -8,6 +8,12 @@ the dot family version.
 
 ## [Unreleased]
 
+## [0.2.584]
+
+What it does has not changed.
+
+## [0.2.583] - 2027-01-01
+
 ## [0.2.583] - 2027-01-01
 
 Shipped in lockstep with `dotfiles` `v0.2.583` (ADR-021).
